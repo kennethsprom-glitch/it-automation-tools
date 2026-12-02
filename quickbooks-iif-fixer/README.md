@@ -29,7 +29,9 @@ python3 fix_iif_gui.py
 
 ## Web page
 
-`web/Trinium-to-GSL-IIF-Fix.html` is the same cleanup in one file. Open it in a browser, including from the download folder. It works offline. Files are processed only in your browser and are not uploaded. The download is named like the original with `_IMPORT-READY` added. The original file is not changed.
+`web/Trinium-to-GSL-IIF-Fix.html` is the same cleanup in one file. Open it in a browser, including from the download folder. It works offline. Files are processed only in your browser and are not uploaded. The original file is not changed.
+
+Download opens a save dialog when the browser provides one (Chrome and Edge, on a top-level https page or a local `file://` open). The suggested name is the original file name with `_IMPORT-READY` added before the extension, so `invoices.iif` is offered as `invoices_IMPORT-READY.iif`, and the dialog lists an `.iif` file type. You choose the folder and the file name. Cancelling the dialog does not download a file and does not show an error. A second click while that dialog is open does not start another save. Firefox and Safari do not have the dialog, so they use the ordinary download with that same default name and the same bytes. That ordinary download is also used when the browser blocks the dialog or the write, including a cross-origin iframe, a not-allowed error, or a file name the dialog rejects. Any other save failure, such as a full disk, shows an error and does not download a second file.
 
 Terms default to Net 30 and can be changed. The optional new invoice date and terms days are the closed-period options (`--date` and `--terms-days`). Invoice dates earlier than that new date are marked in the preview. The saved file still follows the Python rules, including rewriting every invoice and line date when a new date is set.
 
@@ -42,7 +44,7 @@ npx playwright install --with-deps chromium
 npm test
 ```
 
-Those tests run the page's script and `fix_iif.py` on the same fake samples and require byte-identical output, including a custom terms value and the closed-period options. They also open the HTML file from disk in headless Chromium, load a sample, and compare the download with Python.
+Those tests run the page's script and `fix_iif.py` on the same fake samples and require byte-identical output, including a custom terms value and the closed-period options. They also open the HTML file from disk in headless Chromium, load a sample, and compare the saved bytes with Python. That covers the save dialog (suggested name and written bytes), cancelling it, and the ordinary download used when the dialog is unavailable.
 
 ## Errors it fixes
 

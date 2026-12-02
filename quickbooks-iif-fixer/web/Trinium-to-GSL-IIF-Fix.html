@@ -583,6 +583,7 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
   var sourceName = "";
   var fixedBytes = null;
   var loadSeq = 0;
+  var saveInFlight = false;
   var drop = document.getElementById("drop");
   var browse = document.getElementById("browse");
   var fileInput = document.getElementById("file");
@@ -835,6 +836,115 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
   }
 
+  function saveErrorName(err) {
+    if (!err) return "";
+    if (typeof err.name === "string" && err.name) return err.name;
+    if (err.code === 20) return "AbortError";
+    if (err.code === 18) return "SecurityError";
+    return "";
+  }
+
+  function showSaveError(err) {
+    var detail = err && typeof err.message === "string" ? err.message : "";
+    if (detail.length > 300) detail = detail.slice(0, 300);
+    errorBox.hidden = false;
+    errorBox.textContent = detail
+      ? "The file could not be saved. " + detail
+      : "The file could not be saved. Try Download again.";
+  }
+
+  // AbortError means the user closed the dialog: no banner and no download.
+  // SecurityError (cross-origin frame, missing gesture) and NotAllowedError
+  // (the browser or a policy blocked the dialog or the write) use the anchor
+  // download. A TypeError from the picker itself, such as a file name the
+  // dialog rejects, does too. Other failures keep the preview and show #error.
+  function finishSaveError(err, bytes, filename, fromPicker) {
+    var name = saveErrorName(err);
+    if (name === "AbortError") return;
+    if (name === "SecurityError" || name === "NotAllowedError" || (fromPicker && name === "TypeError")) {
+      saveBytes(bytes, filename);
+      return;
+    }
+    showSaveError(err);
+  }
+
+  function abortWritable(writable) {
+    if (!writable || typeof writable.abort !== "function") return Promise.resolve();
+    try {
+      return Promise.resolve(writable.abort()).catch(function () {});
+    } catch (err) {
+      return Promise.resolve();
+    }
+  }
+
+  function discardAndRethrow(writable, err) {
+    return abortWritable(writable).then(function () { throw err; });
+  }
+
+  function writeChosenFile(handle, bytes) {
+    return Promise.resolve(handle.createWritable()).then(function (writable) {
+      var blob = new Blob([bytes], { type: "application/octet-stream" });
+      var pendingWrite;
+      try {
+        pendingWrite = writable.write(blob);
+      } catch (err) {
+        return discardAndRethrow(writable, err);
+      }
+      return Promise.resolve(pendingWrite).then(function () {
+        return writable.close();
+      }).catch(function (err) {
+        return discardAndRethrow(writable, err);
+      });
+    });
+  }
+
+  function saveFixedFile(bytes, filename) {
+    var picker;
+    try {
+      picker = window.showSaveFilePicker;
+    } catch (err) {
+      finishSaveError(err, bytes, filename, true);
+      return;
+    }
+    if (typeof picker !== "function") {
+      saveBytes(bytes, filename);
+      return;
+    }
+    if (saveInFlight) return;
+    var snapshot = new Uint8Array(bytes);
+    var pending;
+    saveInFlight = true;
+    try {
+      pending = picker.call(window, {
+        suggestedName: filename,
+        types: [
+          {
+            description: "IIF file",
+            accept: { "application/octet-stream": [".iif", ".IIF"] }
+          }
+        ]
+      });
+    } catch (err) {
+      saveInFlight = false;
+      finishSaveError(err, snapshot, filename, true);
+      return;
+    }
+    Promise.resolve(pending).then(function (handle) {
+      if (!handle || typeof handle.createWritable !== "function") {
+        throw new Error("The save dialog did not return a file.");
+      }
+      return writeChosenFile(handle, snapshot);
+    }, function (err) {
+      saveInFlight = false;
+      finishSaveError(err, snapshot, filename, true);
+    }).then(function () {
+      saveInFlight = false;
+    }, function (err) {
+      saveInFlight = false;
+      finishSaveError(err, snapshot, filename, false);
+    });
+  }
+
   browse.addEventListener("click", function (event) {
     event.stopPropagation();
     fileInput.click();
@@ -871,9 +981,10 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
     input.addEventListener("input", processCurrent);
   });
   download.addEventListener("click", function () {
+    if (saveInFlight) return;
     processCurrent();
     if (!fixedBytes || download.disabled) return;
-    saveBytes(fixedBytes, api.importReadyName(sourceName));
+    saveFixedFile(fixedBytes, api.importReadyName(sourceName));
   });
 })();
 </script>
