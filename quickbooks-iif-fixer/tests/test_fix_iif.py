@@ -19,7 +19,7 @@ def run(**kw):
 def test_default_item_map_is_the_gsl_codes():
     assert fix_iif.DEFAULT_ITEM_MAP == {
         "Drayage": "DR",
-        "Fuel Surcharge": "FSC",
+        "Fuel Surcharge": "FS",
         "PRE PULL": "PRE",
         "PER DIEM": "PD",
         "Chassis Rental": "CHR",
@@ -36,14 +36,14 @@ def test_all_five_items_map_and_class_stays_blank():
         )
     out = fix_iif.fix_lines(lines)
     spl = rows(out, "SPL")
-    assert [row[11] for row in spl] == ["DR", "FSC", "PRE", "PD", "CHR"]
+    assert [row[11] for row in spl] == ["DR", "FS", "PRE", "PD", "CHR"]
     assert all(row[13] == "" for row in spl)
     assert all(line.endswith("\t") and not line.endswith("\t\t") for line in out if line.startswith("SPL\t"))
 
 
 def test_items_mapped():
     items = [r[11] for r in rows(run(), "SPL")]
-    assert items == ["DR", "FSC", "PD"]
+    assert items == ["DR", "FS", "PD"]
 
 
 def test_class_cleared_and_unquoted():
@@ -114,8 +114,7 @@ def test_net45_terms_and_due_dates_and_crlf(tmp_path, capsys):
         assert after["CLASS"] == ""
 
     spl = _indexed(data.decode().splitlines(), "SPL")
-    assert [row["INVITEM"] for row in spl] == ["DR", "FSC", "PRE", "PD", "CHR", "DR"]
-    assert "\tFS\t" not in data.decode()
+    assert [row["INVITEM"] for row in spl] == ["DR", "FS", "PRE", "PD", "CHR", "DR"]
     assert all(row["CLASS"] == "" for row in spl)
     assert all(line.endswith("\t") and not line.endswith("\t\t") for line in data.decode().splitlines() if line.startswith("SPL\t"))
 

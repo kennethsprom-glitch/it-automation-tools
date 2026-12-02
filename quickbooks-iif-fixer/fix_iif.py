@@ -18,7 +18,7 @@ _TERMS_COLUMNS = ("DATE", "DUEDATE", "TERMS")
 
 DEFAULT_ITEM_MAP = {
     "Drayage": "DR",
-    "Fuel Surcharge": "FSC",
+    "Fuel Surcharge": "FS",
     "PRE PULL": "PRE",
     "PER DIEM": "PD",
     "Chassis Rental": "CHR",

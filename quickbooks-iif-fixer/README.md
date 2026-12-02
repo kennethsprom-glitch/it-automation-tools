@@ -58,12 +58,12 @@ Those tests run the page's script and `fix_iif.py` on the same fake samples and 
 
 ## Built-in item codes
 
-These five codes are the QuickBooks items the built-in list writes. Fuel Surcharge is `FSC`. Trinium's class value `FS` is not that item; it is cleared with the other classes. A class on the same line is still cleared, so the fixed file has no class value unless you pass `--keep-class` for a class that already exists in QuickBooks.
+These five codes are the QuickBooks items the built-in list writes. A class on the same line is still cleared, so the fixed file has no class value unless you pass `--keep-class` for a class that already exists in QuickBooks.
 
 | Trinium charge name | QuickBooks item |
 |---|---|
 | Drayage | DR |
-| Fuel Surcharge | FSC |
+| Fuel Surcharge | FS |
 | PRE PULL | PRE |
 | PER DIEM | PD |
 | Chassis Rental | CHR |

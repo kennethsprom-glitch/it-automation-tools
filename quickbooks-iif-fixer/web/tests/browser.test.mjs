@@ -202,7 +202,7 @@ test("file:// page loads a fake sample and the download matches Python", { timeo
     assert.match(preview, /PRE PULL/);
     assert.match(preview, /PER DIEM/);
     assert.match(preview, /Chassis Rental/);
-    for (const code of ["DR", "FSC", "PRE", "PD", "CHR"]) assert.match(preview, new RegExp(`\\b${code}\\b`));
+    for (const code of ["DR", "FS", "PRE", "PD", "CHR"]) assert.match(preview, new RegExp(`\\b${code}\\b`));
     assert.match(preview, /before/i);
     assert.match(preview, /after/i);
 
