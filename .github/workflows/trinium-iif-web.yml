@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   parity:
+    # ubuntu-latest is 26.04. Playwright 1.56 cannot install Chromium there.
     runs-on: ubuntu-24.04
     steps:
       - name: Check out the repository
