@@ -17,16 +17,11 @@ A value is already valid only when it equals an **active** QuickBooks name (`HID
 
 ## Class
 
-Strip surrounding quotes. Keep `DR`, `GSL`, and `OAKLAND`. Clear every other value, including quoted charge codes and the hidden classes `GSE` and `f`. `--keep-class` adds names to keep. `DR` is both a class and a charge code, so a class of `DR` or `"DR"` is kept as `DR`.
+Clear `CLASS` on every AR line, on both `TRNS` and `SPL`, including `DR`, `"DR"`, `GSL`, and `OAKLAND`. `--keep-class` is the only way to keep a class, and it keeps that exact name after quotes are removed. The changes report lists each cleared value.
 
 ## Terms
 
-Active names stay, including `NET 30`, `NET30`, `NET 30 DAYS`, `NET 30  DAYS` (two spaces), `NET45`, `NET 45  DAYS`, `Net 15`, and `Due on receipt`. There is no active `Net 30` or `Net 45`. Hidden `30`, `30 DAYS`, and `NET21` are not valid.
-
-- `Net 30` -> `NET 30`. Also possible, and flagged: `NET30`, `NET 30 DAYS`, `NET 30  DAYS`.
-- `Net 45` -> `NET45`. Also possible, and flagged: `NET 45  DAYS`.
-- `NET21` -> `Net 21`, because removing spaces leaves one active name. The `NET 21 DAYS` names are flagged.
-- No unique active match stays unchanged and is flagged. Hidden `30` and `30 DAYS` are in that group.
+Active names stay when they match aside from case, including `Net 30`, `NET 30`, `NET30`, `NET 30 DAYS`, `NET 30  DAYS` (two spaces), `NET45`, `NET 45  DAYS`, `Net 15`, and `Due on receipt`. Outer spaces are trimmed. Spaces inside the name still have to match, so `Net 30` matches `NET 30` and is left as `Net 30`. `Net 45` does not match `NET45` or `NET 45  DAYS`, so it is written as `NET45`. Hidden `30` and `30 DAYS` stay unchanged and are flagged. `NET21` is written as `Net 21`. This assumes QuickBooks matches names without regard to case. That has not been checked by an import.
 - `--terms` writes the typed name. If it is not active, warn and still write it. The due date becomes the invoice date plus that term's days: `STDDUEDAYS` for an active name (`Due on receipt` is 0, `Consignment` is 90), otherwise the last number in the name. With no number, the due date stays.
 - Without `--terms`, renaming a term does not move the due date. `--date` with `--terms-days` still recomputes it.
 

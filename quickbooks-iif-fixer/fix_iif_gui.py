@@ -187,7 +187,7 @@ class App:
         tk.Entry(outer, textvariable=self.terms_name_var).pack(fill="x", ipady=2, pady=(2, 2))
         self._hint(
             outer,
-            "Leave blank to keep an active term and to match Net 30 to NET 30. "
+            "Leave blank. Net 30 is kept. Net 45 is written as NET45. "
             "Type a name only when every invoice should use that term.",
         )
 
@@ -211,8 +211,7 @@ class App:
         tk.Entry(outer, textvariable=self.keep_var).pack(fill="x", ipady=2, pady=(2, 2))
         self._hint(
             outer,
-            "DR, GSL, and OAKLAND are kept. Quoted charge codes are cleared. "
-            "Add another class only when it already exists in QuickBooks.",
+            "Every class is cleared, including DR. Type a class only to keep that exact name.",
         )
 
         self.fix_button = tk.Button(

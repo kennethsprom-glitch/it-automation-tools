@@ -69,7 +69,7 @@ def test_class_cleared_and_unquoted():
 def test_due_date_four_digit_year():
     row = rows(run(), "TRNS")[0]
     assert row[11] == "02/04/2026"
-    assert row[19] == "NET 30"
+    assert row[19] == "Net 30"
 
 
 def test_redate_and_terms():
@@ -214,43 +214,86 @@ def test_trns_without_a_header_is_unchanged(capsys):
     assert "warning:" in capsys.readouterr().err
 
 
-def test_default_run_flags_the_net_30_choice(capsys):
+def test_net_30_keeps_trinium_casing_and_net_45_maps(capsys):
+    kept = [
+        "!TRNS\tDATE\tDUEDATE\tTERMS",
+        "TRNS\t10/29/2026\t11/28/2026\tNet 30",
+        "TRNS\t10/29/2026\t11/28/2026\tnet 30",
+        "TRNS\t10/29/2026\t11/28/2026\t  Net 30  ",
+    ]
+    out = fix_iif.fix_lines(kept)
+    assert [line.split("\t")[3] for line in out[1:]] == ["Net 30", "net 30", "Net 30"]
+    assert "warning:" not in capsys.readouterr().err
+    mapped = [
+        "!TRNS\tDATE\tDUEDATE\tTERMS",
+        "TRNS\t10/29/2026\t12/13/2026\tNet 45",
+    ]
+    warnings = []
+    changed = fix_iif.fix_lines(mapped, warnings=warnings)
+    assert changed[1].split("\t")[3] == "NET45"
+    assert "using 'NET45'" in "\n".join(warnings)
+    spaced = [
+        "!TRNS\tDATE\tDUEDATE\tTERMS",
+        "TRNS\t10/29/2026\t11/28/2026\tNET  30",
+    ]
+    spaced_out = fix_iif.fix_lines(spaced)
+    assert spaced_out[1].split("\t")[3] != "NET  30"
+    items = ["!SPL\tINVITEM", "SPL\tfs", "SPL\tFuel Surcharge", "SPL\t  DR  "]
+    item_out = fix_iif.fix_lines(items)
+    assert [row[1] for row in rows(item_out, "SPL")] == ["fs", "FS", "DR"]
+    err = capsys.readouterr().err
+    assert "using 'NET45'" in err
+
+
+def test_keep_class_is_the_only_way_to_retain_dr():
+    lines = [
+        "!TRNS\tCLASS",
+        'TRNS\t"DR"',
+        "!SPL\tINVITEM\tCLASS",
+        "SPL\tDR\tDR",
+        "SPL\tFS\tGSL",
+    ]
+    cleared = fix_iif.fix_lines(lines)
+    assert cleared[1].split("\t") == ["TRNS", ""]
+    assert [row[2] for row in rows(cleared, "SPL")] == ["", ""]
+    kept = fix_iif.fix_lines(lines, keep_class=["DR"])
+    assert kept[1].split("\t") == ["TRNS", "DR"]
+    assert [row[2] for row in rows(kept, "SPL")] == ["DR", ""]
+
+
+def test_default_run_does_not_warn_about_net_30(capsys):
     run()
     err = capsys.readouterr().err
-    assert err.count("warning:") == 1
-    assert "using 'NET 30'" in err
-    assert "'NET 30  DAYS', 'NET 30 DAYS', 'NET30'" in err
+    assert "using 'NET 30'" not in err
+    assert "warning:" not in err
 
 
-NET30_WARNING = (
-    "warning: TERMS 'Net 30' has more than one possible QuickBooks term; "
-    "using 'NET 30'. Also possible: 'NET 30  DAYS', 'NET 30 DAYS', 'NET30'"
-)
-
-
-def test_sample_ar_shape_keeps_class_dr_and_expands_only_the_year(tmp_path, capsys):
+def test_sample_ar_clears_every_class_and_keeps_net_30(tmp_path, capsys):
     sample = HERE / "samples" / "sample_ar.iif"
     expected = HERE / "samples" / "expected_output_ar.iif"
     target = tmp_path / "fixed.iif"
     fix_iif.main([str(sample), str(target)])
     data = target.read_bytes()
     assert data == expected.read_bytes()
-    assert capsys.readouterr().err.splitlines().count(NET30_WARNING) == 1
+    err = capsys.readouterr().err
+    assert "using 'NET 30'" not in err
+    assert "warning:" not in err
     fixed = _indexed(data.decode().splitlines(), "TRNS")
     spl = _indexed(data.decode().splitlines(), "SPL")
-    assert fixed[0]["TERMS"] == "NET 30"
+    assert fixed[0]["TERMS"] == "Net 30"
     assert fixed[0]["DUEDATE"] == "04/09/2026"
     assert fixed[0]["DATE"] == "03/10/2026"
-    assert fixed[0]["CLASS"] == "DR"
+    assert fixed[0]["CLASS"] == ""
     assert [row["INVITEM"] for row in spl] == ["DR", "FS", "PRE", "PD", "CHR"]
-    assert [row["CLASS"] for row in spl] == ["DR", "", "", "", ""]
+    assert [row["CLASS"] for row in spl] == ["", "", "", "", ""]
     active_items = fix_iif.QB["active_item_names"]
     active_terms = fix_iif.QB["active_term_names"]
-    active_classes = fix_iif.QB["active_classes"]
     for row in spl:
         assert row["INVITEM"] in active_items
-        assert row["CLASS"] == "" or row["CLASS"] in active_classes
-    assert fixed[0]["TERMS"] in active_terms
+        assert row["CLASS"] == ""
+    assert fixed[0]["TERMS"] == "Net 30"
+    assert "Net 30".casefold() == "NET 30".casefold()
+    assert any(name.casefold() == fixed[0]["TERMS"].casefold() for name in active_terms)
     again = fix_iif.fix_lines(data.decode().splitlines(), warnings=[], changes=[])
     assert again == data.decode().splitlines()
 
@@ -270,7 +313,7 @@ def test_hidden_terms_and_unknown_items(capsys):
     assert out[1].split("\t") == ["TRNS", "10/29/2026", "11/28/2026", "Net 21", ""]
     assert out[2].split("\t") == ["TRNS", "12/15/2026", "01/14/2027", "30", ""]
     assert out[4].split("\t") == ["SPL", "FSC", ""]
-    assert out[5].split("\t") == ["SPL", "Storage", "GSL"]
+    assert out[5].split("\t") == ["SPL", "Storage", ""]
     text = "\n".join(warnings)
     assert "hidden QuickBooks term" in text and "'30'" in text
     assert "INVITEM 'FSC'" in text and "left unchanged" in text
@@ -293,8 +336,9 @@ def test_terms_override_validates_and_uses_list_days(capsys):
     assert spaced[1].split("\t")[3] == "NET 30  DAYS"
     assert spaced[1].split("\t")[2] == "11/28/2026"
     literal = fix_iif.fix_lines(lines, terms="Net 30")
-    assert literal[1].split("\t")[3] == "Net 30"
-    assert "not an active QuickBooks term" in capsys.readouterr().err
+    assert literal[1].split("\t") == ["TRNS", "10/29/2026", "11/28/2026", "Net 30"]
+    err = capsys.readouterr().err
+    assert "not an active QuickBooks term" not in err
     mystery = [
         "!TRNS\tDATE\tDUEDATE\tTERMS",
         "TRNS\t10/29/2026\t12/13/2026\tNet 45",
@@ -313,8 +357,9 @@ def test_exact_active_term_is_not_rewritten(capsys):
     warnings = []
     changes = []
     out = fix_iif.fix_lines(lines, warnings=warnings, changes=changes)
-    assert out[1:] == lines[1:]
-    assert changes == ["none"]
+    assert out[1].split("\t")[3] == "NET 30"
+    assert out[3].split("\t") == ["SPL", "FS", ""]
+    assert changes == ["CLASS: 'DR' -> '' (1)", "CLASS: 'OAKLAND' -> '' (1)"]
     assert warnings == []
     assert "warning:" not in capsys.readouterr().err
 
@@ -343,4 +388,4 @@ def test_two_digit_invoice_date_is_expanded_without_moving_the_day():
         "TRNS\t03/10/26\t04/09/26\tNet 30",
     ]
     out = fix_iif.fix_lines(lines)
-    assert out[1].split("\t") == ["TRNS", "03/10/2026", "04/09/2026", "NET 30"]
+    assert out[1].split("\t") == ["TRNS", "03/10/2026", "04/09/2026", "Net 30"]

@@ -26,29 +26,26 @@ SPL	2	INVOICE	03/10/2026	41000	ACME HARBOR SAMPLE	-80		SAMPLE-REF-810	N		DR	N
 
 ## Class
 
-Trinium puts the charge code in `CLASS`, wrapped in quotes (`"FS"`, `"PRE"`, `"PD"`, `"CHR"`). Those are not classes. QuickBooks error 3140 follows. Leave `CLASS` blank, or send one of the active classes `DR`, `GSL`, or `OAKLAND` without quotes.
-
-`GSE` and `f` are hidden classes, so they are cleared.
-
-`"DR"` is both the drayage charge code and the active class `DR`. The fixer keeps it as `DR` after removing the quotes. If that quoted value is only a charge code, Trinium should stop sending it.
+Trinium should leave `CLASS` blank on AR invoices, on both the invoice line and each charge line. The export currently puts the charge code there, wrapped in quotes (`"DR"`, `"FS"`, `"PRE"`, `"PD"`, `"CHR"`). Those values cause QuickBooks error 3140. The fixer clears every class, including a value that matches an active class such as `DR`, `GSL`, or `OAKLAND`. `GSE` and `f` are hidden classes and are cleared too.
 
 ## Terms
 
-There is no active term named `Net 30` or `Net 45`.
+QuickBooks is assumed to match list names without regard to case. Outer spaces are ignored, and spaces inside the name still have to match. `Net 30` is the same name as the active term `NET 30`, so it is left as `Net 30`. That assumption has not been checked by importing a file into QuickBooks.
 
-| Trinium sends | Written on the invoice | Also on the list |
-|---|---|---|
-| Net 30 | NET 30 | NET30, NET 30 DAYS, and NET 30  DAYS (two spaces) |
-| Net 45 | NET45 | NET 45  DAYS |
+`Net 45` does not match `NET45` or `NET 45  DAYS`, so it is still written as `NET45`. Hidden terms `30` and `30 DAYS` are not active names. They are left as exported, and the fixer prints a warning.
 
-`NET 30` is the closest active name to `Net 30`: same words, different case. The other 30-day spellings are flagged because more than one active term is plausible. Hidden terms `30`, `30 DAYS`, and `NET21` are not used. `NET21` is written as the active name `Net 21`.
+| Trinium sends | What happens |
+|---|---|
+| Net 30 | Left as `Net 30` |
+| Net 45 | Written as `NET45` |
+| 30, 30 DAYS | Left unchanged and flagged |
 
-Active names that already match, including `Net 15`, `NET45`, and `Due on receipt`, are left as exported.
+`NET21` is hidden. Removing the space leaves the active name `Net 21`, so it is written as `Net 21`.
 
 ```
-TRNS	1	INVOICE	03/10/2026	11000	ACME HARBOR SAMPLE	111	8101	SAMPLE-CONT-810	N	N	04/09/2026	N	ACME HARBOR SAMPLE	100 Sample Pier		Anytown, TX 00000		NET 30
+TRNS	1	INVOICE	03/10/2026	11000	ACME HARBOR SAMPLE	111	8101	SAMPLE-CONT-810	N	N	04/09/2026	N	ACME HARBOR SAMPLE	100 Sample Pier		Anytown, TX 00000			Net 30
 ```
 
 ## Dates
 
-Send `MM/DD/YYYY`. A due date of `04/09/26` is rewritten to `04/09/2026`. The day is not moved when the only problem is the year. A term rename such as `Net 30` to `NET 30` does not recalculate the due date, because both mean 30 days.
+Send `MM/DD/YYYY`. A due date of `04/09/26` is rewritten to `04/09/2026`. The day is not moved when the only problem is the year. Leaving `Net 30` as `Net 30` does not recalculate the due date.

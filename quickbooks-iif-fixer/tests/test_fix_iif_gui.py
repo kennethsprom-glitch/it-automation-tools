@@ -51,10 +51,9 @@ def test_apply_fix_matches_sample(tmp_path):
     assert "INVITEM: 'Drayage' -> 'DR' (1)" in report
     assert "INVITEM: 'Fuel Surcharge' -> 'FS' (1)" in report
     assert "INVITEM: 'PER DIEM' -> 'PD' (1)" in report
-    assert "TERMS: 'Net 30' -> 'NET 30' (1)" in report
+    assert "TERMS: 'Net 30' -> 'NET 30' (1)" not in report
     assert "CLASS: '\"OPS\"' -> '' (1)" in report
     assert "DUEDATE: '02/04/26' -> '02/04/2026' (1)" in report
-    assert "using 'NET 30'" in report
 
 
 def test_apply_fix_with_map_date_and_kept_class(tmp_path):
@@ -177,7 +176,7 @@ def test_window_fills_output_and_reports(tmp_path, monkeypatch):
         app.fix_file()
         log = app.log.get("1.0", "end")
         assert "INVITEM: 'Drayage' -> 'DR' (1)" in log
-        assert "TERMS: 'Net 30' -> 'NET 30' (1)" in log
+        assert "TERMS: 'Net 30' -> 'NET 30'" not in log
         assert "DUEDATE: '02/04/26' -> '02/04/2026' (1)" in log
         assert pathlib.Path(app.output_var.get()).read_bytes() == EXPECTED.read_bytes()
 

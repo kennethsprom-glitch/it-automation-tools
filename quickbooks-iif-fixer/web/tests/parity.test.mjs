@@ -41,10 +41,10 @@ test("hidden names, FSC, and class DR match the Python CLI", () => {
     const text = Buffer.from(js.bytes).toString("latin1");
     assert.match(text, /TRNS\t10\/29\/2026\t11\/28\/2026\tNet 21\t\r\n/);
     assert.match(text, /TRNS\t12\/15\/2026\t01\/14\/2027\t30\t\r\n/);
-    assert.match(text, /SPL\tPD\tOAKLAND\r\n/);
-    assert.match(text, /SPL\tPD\tGSL\r\n/);
+    assert.match(text, /SPL\tPD\t\r\n/);
+    assert.match(text, /SPL\tPD\t\r\n/);
     assert.match(text, /SPL\tFSC\t\r\n/);
-    assert.match(text, /SPL\tFS\tDR\r\n/);
+    assert.match(text, /SPL\tFS\t\r\n/);
     assert.match(js.warnings.join("\n"), /INVITEM 'FSC'/);
     assert.match(js.warnings.join("\n"), /TERMS '30'/);
   } finally {
@@ -52,7 +52,7 @@ test("hidden names, FSC, and class DR match the Python CLI", () => {
   }
 });
 
-test("sample_ar keeps class DR, maps hidden long names, and matches Python", () => {
+test("sample_ar clears every class and matches Python", () => {
   assertMatchesCli(api, path.join(samplesDir, "sample_ar.iif"));
 });
 

@@ -165,12 +165,30 @@ def _contained_descriptions(value, min_words):
     return [row for row in found if len(_words(row["description"])) == longest]
 
 
+def _case_hits(value, rows):
+    """Active rows whose names match value, ignoring case and outer space only."""
+    folded = value.casefold()
+    return [row for row in rows if row["name"].casefold() == folded]
+
+
+def _days_for_hits(value, hits):
+    for row in hits:
+        if row["name"] == value and row.get("days") is not None:
+            return row["days"]
+    for row in sorted(hits, key=lambda row: row["name"]):
+        if row.get("days") is not None:
+            return row["days"]
+    return days_in_terms(value)
+
+
+def _hidden_case_match(value, rows):
+    folded = value.casefold()
+    return any(row["hidden"] and row["name"].casefold() == folded for row in rows)
+
+
 def _match_item(value):
     """Return (active name, other plausible names) or (None, [])."""
     folded = value.casefold()
-    by_name = [row for row in QB["active_items"] if row["name"].casefold() == folded]
-    if by_name:
-        return _finish(by_name, value)
     words = _words(value)
     if not words:
         return None, []
@@ -211,13 +229,10 @@ def _term_alternatives(value, winner):
 
 
 def _match_term(value):
-    folded = value.casefold()
-    by_name = [row for row in QB["active_terms"] if row["name"].casefold() == folded]
-    pool = by_name
-    if not pool:
-        squashed = _squash(value)
-        if squashed:
-            pool = [row for row in QB["active_terms"] if _squash(row["name"]) == squashed]
+    squashed = _squash(value)
+    pool = []
+    if squashed:
+        pool = [row for row in QB["active_terms"] if _squash(row["name"]) == squashed]
     if not pool:
         return None, []
     winner = _pick(pool, value)
@@ -247,9 +262,10 @@ def _resolve_item(raw, line_no, item_map, warnings):
     if not stripped:
         return raw
     active = QB["active_item_names"]
-    if raw in active or stripped in active:
+    if _case_hits(stripped, QB["active_items"]):
+        # QuickBooks is assumed to match item names without regard to case.
+        chosen = stripped
         key, target = _map_target(raw, stripped, item_map)
-        chosen = raw if raw in active else stripped
         if key is not None and target != chosen:
             _warn(
                 warnings,
@@ -259,7 +275,7 @@ def _resolve_item(raw, line_no, item_map, warnings):
         return chosen
     key, target = _map_target(raw, stripped, item_map)
     if key is not None:
-        if target in active:
+        if target in active or _case_hits(target, QB["active_items"]):
             return target
         _warn(
             warnings,
@@ -268,8 +284,7 @@ def _resolve_item(raw, line_no, item_map, warnings):
         )
     match, alts = _match_item(stripped)
     if match is None:
-        hidden = any(row["hidden"] and row["name"].casefold() == stripped.casefold() for row in QB["items"])
-        if hidden:
+        if _hidden_case_match(stripped, QB["items"]):
             _warn(
                 warnings,
                 f"warning: line {line_no} INVITEM {raw!r} matches a hidden QuickBooks item "
@@ -293,17 +308,14 @@ def _resolve_item(raw, line_no, item_map, warnings):
 
 def _resolve_term(raw, line_no, warnings):
     stripped = raw.strip()
-    active = QB["active_term_names"]
-    if raw in active:
-        return raw
-    if stripped in active:
-        return stripped
     if not stripped:
         return raw
+    if _case_hits(stripped, QB["active_terms"]):
+        # Keep Trinium's casing. "Net 30" matches active "NET 30".
+        return stripped
     match, alts = _match_term(stripped)
     if match is None:
-        hidden = stripped in QB["hidden_term_names"] or raw in QB["hidden_term_names"]
-        if hidden:
+        if _hidden_case_match(stripped, QB["terms"]):
             _warn(
                 warnings,
                 f"warning: line {line_no} TERMS {raw!r} matches a hidden QuickBooks term "
@@ -332,11 +344,10 @@ def _override_term(terms, warnings):
     terms = str(terms).strip()
     if not terms:
         return None, None
-    if terms in QB["active_term_names"]:
-        if terms in QB["term_days"]:
-            return terms, QB["term_days"][terms]
-        return terms, days_in_terms(terms)
-    if terms in QB["hidden_term_names"]:
+    hits = _case_hits(terms, QB["active_terms"])
+    if hits:
+        return terms, _days_for_hits(terms, hits)
+    if _hidden_case_match(terms, QB["terms"]):
         _warn(
             warnings,
             f"warning: terms {terms!r} matches a hidden QuickBooks term; it was still written",
@@ -384,8 +395,8 @@ def fix_lines(lines, item_map=None, keep_class=None, date=None, terms_days=None,
     counts = {}
     headers = {}
     warned_headers = set()
-    keep = set(QB["active_classes"])
-    keep.update(keep_class or [])
+    # AR lines do not carry a class. --keep-class is the only way to retain one.
+    keep = set(keep_class or [])
     terms_override, override_days = _override_term(terms, warnings)
     if terms_override is not None and override_days is None and not (date and terms_days is not None):
         _warn(
@@ -519,7 +530,7 @@ def main(argv=None):
     parser.add_argument("output")
     parser.add_argument("--map", help="JSON object of extra {exported item: active QuickBooks item} overrides")
     parser.add_argument("--keep-class", action="append", default=[],
-                        help="additional class value to keep (repeatable). DR, GSL, and OAKLAND are always kept")
+                        help="class value to keep (repeatable). Every class is cleared unless it is named here")
     parser.add_argument("--date", help="rewrite invoice and line dates to this MM/DD/YYYY")
     parser.add_argument("--terms-days", type=int,
                         help="with --date, recompute the due date as that date plus N days")
