@@ -107,15 +107,17 @@ input[type="text"] {
 details { margin-top: 12px; }
 summary { cursor: pointer; font-weight: 650; min-height: 44px; display: flex; align-items: center; }
 .stack { margin-top: 8px; }
-.error, .warnings {
+.error, .warnings, .changes {
   border-radius: 12px;
   padding: 12px 14px;
   margin-top: 14px;
 }
 .error { background: var(--bad-bg); color: var(--bad); }
 .warnings { background: var(--amber-bg); color: var(--amber); }
-.warnings h2, .preview-head { margin: 0 0 8px; font-size: 1.05rem; }
-.warnings p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.changes { background: var(--mist); color: var(--ink); }
+.warnings h2, .changes h2, .preview-head { margin: 0 0 8px; font-size: 1.05rem; }
+.warnings p, .changes p { margin: 0 0 6px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.changes p { font-family: ui-monospace, Consolas, monospace; font-size: 0.92rem; }
 .invoice {
   background: var(--card);
   border: 1px solid var(--line);
@@ -167,9 +169,9 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
     </div>
 
     <div class="card">
-      <label for="terms">Terms</label>
-      <input id="terms" type="text" value="Net 30" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <span class="hint">Written on every invoice. The due date is the invoice date plus the number of days in this name.</span>
+      <label for="terms">Terms name (optional)</label>
+      <input id="terms" type="text" value="" placeholder="Leave blank to match the export" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <span class="hint">Blank keeps an active term and matches Net 30 to NET 30. Type a name only to replace every invoice. The due date then follows that term's days.</span>
       <div class="grid">
         <div>
           <label for="date">New invoice date (optional)</label>
@@ -179,15 +181,15 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
         <div>
           <label for="termsDays">Terms days (optional)</label>
           <input id="termsDays" type="text" inputmode="numeric" placeholder="30" autocomplete="off" spellcheck="false">
-          <span class="hint">Used with the new invoice date. Leave blank to use the days in the terms name.</span>
+          <span class="hint">Used with the new invoice date. Leave blank to keep the exported due date, aside from a 2-digit year.</span>
         </div>
       </div>
       <details>
         <summary>Classes to keep (optional)</summary>
         <div class="stack">
           <label for="keepClass">Class names</label>
-          <input id="keepClass" type="text" placeholder="OPS" autocomplete="off" spellcheck="false">
-          <span class="hint">Comma-separated names that already exist in QuickBooks. Every other class is cleared.</span>
+          <input id="keepClass" type="text" placeholder="GSL" autocomplete="off" spellcheck="false">
+          <span class="hint">DR, GSL, and OAKLAND are kept. Quoted charge codes are cleared. Add another class only when it already exists in QuickBooks.</span>
         </div>
       </details>
     </div>
@@ -197,26 +199,1670 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
     </div>
 
     <div id="error" class="error" hidden role="alert"></div>
+    <div id="changes" class="changes" hidden></div>
     <div id="warnings" class="warnings" hidden></div>
     <div id="preview"></div>
-    <footer>Web 1.0.0. Same cleanup rules as the Windows app 1.1.0. Drayage to DR, Fuel Surcharge to FS, PRE PULL to PRE, PER DIEM to PD, Chassis Rental to CHR.</footer>
+    <footer>Web 1.1.0. Same cleanup rules as the Windows app 1.2.0. Active QuickBooks names stay. Fuel Surcharge to FS, Chassis Rental to CHR, Drayage to DR, PRE PULL to PRE, PER DIEM to PD. Net 30 to NET 30.</footer>
   </div>
 </main>
 
 <script id="trinium-iif-fix">
 "use strict";
 (function () {
-  var LOGIC_VERSION = "1.1.0";
-  var WEB_VERSION = "1.0.0";
-  var DEFAULT_TERMS = "Net 30";
+  var LOGIC_VERSION = "1.2.0";
+  var WEB_VERSION = "1.1.0";
   var TERMS_COLUMNS = ["DATE", "DUEDATE", "TERMS"];
-  var DEFAULT_ITEM_MAP = Object.freeze({
-    "Drayage": "DR",
-    "Fuel Surcharge": "FS",
-    "PRE PULL": "PRE",
-    "PER DIEM": "PD",
-    "Chassis Rental": "CHR"
-  });
+  var CHANGE_FIELDS = ["INVITEM", "TERMS", "CLASS", "DATE", "DUEDATE"];
+  var GENERIC_WORDS = { charge: true, charges: true, fee: true, fees: true };
+  /* QB_LISTS_START */
+  var QB_LISTS = {
+  "classes": [
+    {
+      "hidden": false,
+      "name": "DR"
+    },
+    {
+      "hidden": true,
+      "name": "GSE"
+    },
+    {
+      "hidden": false,
+      "name": "GSL"
+    },
+    {
+      "hidden": false,
+      "name": "OAKLAND"
+    },
+    {
+      "hidden": true,
+      "name": "f"
+    }
+  ],
+  "invitems": [
+    {
+      "description": "ADDITIONAL",
+      "hidden": false,
+      "name": "ADD"
+    },
+    {
+      "description": "ADMINISTRATION FEE",
+      "hidden": false,
+      "name": "ADMIN"
+    },
+    {
+      "description": "ADVANCE FEE",
+      "hidden": false,
+      "name": "ADV"
+    },
+    {
+      "description": "ACCESSORIAL FUEL SURCHARGE",
+      "hidden": false,
+      "name": "AFS"
+    },
+    {
+      "description": "A/R ADJUSTMENT",
+      "hidden": false,
+      "name": "AR ADJ"
+    },
+    {
+      "hidden": false,
+      "name": "AR RSV"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:CTF Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Credit Discount Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Detention Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Per Diem Charges"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:PierPASS Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Scale"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Waiting Time"
+    },
+    {
+      "hidden": true,
+      "name": "Administrative Fee"
+    },
+    {
+      "description": "BLOCK AND BRACE",
+      "hidden": false,
+      "name": "BNB"
+    },
+    {
+      "description": "BOND",
+      "hidden": false,
+      "name": "BOND"
+    },
+    {
+      "description": "BOBTAIL",
+      "hidden": false,
+      "name": "BT"
+    },
+    {
+      "description": "OAKLAND FUEL BOUNTY",
+      "hidden": false,
+      "name": "BTY"
+    },
+    {
+      "hidden": false,
+      "name": "Bad Debt"
+    },
+    {
+      "hidden": true,
+      "name": "Bobtail"
+    },
+    {
+      "hidden": false,
+      "name": "CAN"
+    },
+    {
+      "description": "CHASSIS DIFFERENTIAL FEE",
+      "hidden": true,
+      "name": "CHD"
+    },
+    {
+      "description": "CHASSIS RENTAL",
+      "hidden": false,
+      "name": "CHR"
+    },
+    {
+      "description": "CHASSIS SPLIT",
+      "hidden": false,
+      "name": "CHS"
+    },
+    {
+      "description": "CLEANING FEE",
+      "hidden": false,
+      "name": "CLN"
+    },
+    {
+      "description": "CONGESTION SURCHARGE",
+      "hidden": false,
+      "name": "CON"
+    },
+    {
+      "description": "CONTAINER REPAIR",
+      "hidden": false,
+      "name": "COR"
+    },
+    {
+      "description": "CRANE",
+      "hidden": false,
+      "name": "CR"
+    },
+    {
+      "description": "CHASSIS REPAIR",
+      "hidden": false,
+      "name": "CRE"
+    },
+    {
+      "description": "CREDIT",
+      "hidden": false,
+      "name": "CREDIT"
+    },
+    {
+      "description": "CLEAN TRUCK FEE",
+      "hidden": false,
+      "name": "CTF"
+    },
+    {
+      "description": "CTF FEE",
+      "hidden": true,
+      "name": "CTF Fee"
+    },
+    {
+      "description": "CHASSIS YARD STOP",
+      "hidden": true,
+      "name": "CZY"
+    },
+    {
+      "hidden": true,
+      "name": "Chassis Rental"
+    },
+    {
+      "hidden": true,
+      "name": "Chassis Split"
+    },
+    {
+      "hidden": true,
+      "name": "Chassis only"
+    },
+    {
+      "hidden": true,
+      "name": "Company Properties"
+    },
+    {
+      "description": "CREDIT DISCOUNT FEE",
+      "hidden": true,
+      "name": "Credit Discount Fee"
+    },
+    {
+      "description": "DRIVER ASSIST CHARGE",
+      "hidden": false,
+      "name": "DAC"
+    },
+    {
+      "description": "DEMURRAGE ADMIN FEE",
+      "hidden": false,
+      "name": "DAD"
+    },
+    {
+      "description": "DRAYAGE DIFFERENTIAL",
+      "hidden": false,
+      "name": "DD"
+    },
+    {
+      "description": "DEMMURAGE",
+      "hidden": false,
+      "name": "DEM"
+    },
+    {
+      "hidden": true,
+      "name": "DOT Overweight Fine"
+    },
+    {
+      "description": "DRAYAGE",
+      "hidden": false,
+      "name": "DR"
+    },
+    {
+      "description": "DRAYAGE CREDIT",
+      "hidden": true,
+      "name": "DRC"
+    },
+    {
+      "description": "DRY RUN",
+      "hidden": false,
+      "name": "DRY"
+    },
+    {
+      "description": "DRY RUN WITH CHASSIS",
+      "hidden": false,
+      "name": "DRYC"
+    },
+    {
+      "description": "DRY RUN WITH STOP OFF",
+      "hidden": false,
+      "name": "DRYST"
+    },
+    {
+      "hidden": false,
+      "name": "DUE-W"
+    },
+    {
+      "description": "DWELL FEE",
+      "hidden": false,
+      "name": "DWE"
+    },
+    {
+      "hidden": false,
+      "name": "DWE2021"
+    },
+    {
+      "hidden": true,
+      "name": "Demmurage"
+    },
+    {
+      "hidden": true,
+      "name": "Drop"
+    },
+    {
+      "description": "ESCORT PILOT CAR",
+      "hidden": false,
+      "name": "ESC"
+    },
+    {
+      "hidden": true,
+      "name": "ETA Invoice"
+    },
+    {
+      "description": "EXAM FEE",
+      "hidden": false,
+      "name": "EXF"
+    },
+    {
+      "hidden": true,
+      "name": "Empty"
+    },
+    {
+      "description": "FLIP",
+      "hidden": false,
+      "name": "FLP"
+    },
+    {
+      "description": "FUEL SURCHARGE",
+      "hidden": false,
+      "name": "FS"
+    },
+    {
+      "hidden": true,
+      "name": "Forklift Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Fuel Surcharge"
+    },
+    {
+      "description": "IMPORT GATE FEE",
+      "hidden": false,
+      "name": "GF"
+    },
+    {
+      "hidden": true,
+      "name": "GO Charges"
+    },
+    {
+      "hidden": true,
+      "name": "GO Storage"
+    },
+    {
+      "description": "HAZMAT",
+      "hidden": false,
+      "name": "HAZ"
+    },
+    {
+      "hidden": true,
+      "name": "Hazardous"
+    },
+    {
+      "description": "INSPECTION",
+      "hidden": false,
+      "name": "INS"
+    },
+    {
+      "description": "LABELING",
+      "hidden": false,
+      "name": "LABEL"
+    },
+    {
+      "description": "LABEL REMOVAL",
+      "hidden": false,
+      "name": "LABR"
+    },
+    {
+      "description": "LAY OVER FEE",
+      "hidden": false,
+      "name": "LAY"
+    },
+    {
+      "description": "LUMPER SERVICE",
+      "hidden": false,
+      "name": "LUM"
+    },
+    {
+      "hidden": true,
+      "name": "Load Delivery"
+    },
+    {
+      "hidden": true,
+      "name": "Load Retrun"
+    },
+    {
+      "description": "MISC CHARGE",
+      "hidden": false,
+      "name": "MISC"
+    },
+    {
+      "description": "MISUSE",
+      "hidden": false,
+      "name": "MISU"
+    },
+    {
+      "description": "MISCELLANEOUS",
+      "hidden": true,
+      "name": "Miscellaneous"
+    },
+    {
+      "description": "NATIONAL FUEL SURCHARGE",
+      "hidden": false,
+      "name": "NFS"
+    },
+    {
+      "description": "NON SUFFICIENT FUND FEE",
+      "hidden": false,
+      "name": "NSF FEE"
+    },
+    {
+      "description": "OWN CHASSIS RENTAL",
+      "hidden": false,
+      "name": "OCHR"
+    },
+    {
+      "description": "OWN CHASSIS RENTAL LIGHT WEIGHT",
+      "hidden": false,
+      "name": "OCHRLW"
+    },
+    {
+      "description": "LIGHT WEIGHT CHZ RENTAL ADDITIONAL DAYS",
+      "hidden": false,
+      "name": "OCHRLWA"
+    },
+    {
+      "description": "OVERWEIGHT CITATION TICKET",
+      "hidden": false,
+      "name": "OCT"
+    },
+    {
+      "description": "OVERWEIGHT",
+      "hidden": false,
+      "name": "OW"
+    },
+    {
+      "hidden": true,
+      "name": "OffPeak Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Overweight Charge"
+    },
+    {
+      "description": "PALLETIZE",
+      "hidden": false,
+      "name": "PAL"
+    },
+    {
+      "description": "PER DIEM",
+      "hidden": false,
+      "name": "PD"
+    },
+    {
+      "description": "TRIP PERMIT",
+      "hidden": false,
+      "name": "PER"
+    },
+    {
+      "description": "PIERPASS",
+      "hidden": false,
+      "name": "PP"
+    },
+    {
+      "description": "PRE PULL",
+      "hidden": false,
+      "name": "PRE"
+    },
+    {
+      "hidden": true,
+      "name": "Per Diem Charges"
+    },
+    {
+      "hidden": true,
+      "name": "PierPASS Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Port Congestion Fee"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:FLATBED"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP204001"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP290723"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP290724"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP290725"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP290726"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400001L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400002L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400003L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400004L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400005L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400006L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400007L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400008L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400009L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400010L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400011L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400012L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400013L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400014L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400015L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400016L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400017L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400018L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400019L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400020L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400021L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400022L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400023L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400024L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400025L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400026L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400027L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400028L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400029L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400030L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400031L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400032L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400033L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400034L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400035L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400036L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400037L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400038L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400039L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400040L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400041L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400101"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400102"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400103"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400104"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400105"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404501"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404502"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404503"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404504"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404505"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404506"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404507"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404508"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404509"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404510"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404511"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404512"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404513"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404514"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404515"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404516"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404517"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404518"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404519"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404520"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404521"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404522"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404523"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404524"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404525"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404526"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404527"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404528"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404529"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404530"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404531"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404532"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404533"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404534"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404535"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404536"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404537"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404538"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404539"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404540"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404541"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404542"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404543"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404544"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404545"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404546"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404547"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404548"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404549"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404550"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404551"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404552"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404553"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404554"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404555"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404556"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404557"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404558"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404559"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404560"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404561"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404562"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404563"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404564"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404565"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404566"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404567"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404568"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404569"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404570"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404571"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404572"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404573"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404574"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404575"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404576"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404577"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404578"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404579"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404580"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404581"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404582"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404583"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404584"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404585"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404586"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404587"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404588"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404589"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404590"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404591"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404592"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404593"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404594"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404595"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404596"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404597"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404598"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404599"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404600"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404601"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404602"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404603"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404604"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404605"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404606"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404607"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404608"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404609"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404610"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404611"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404612"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404613"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404614"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404615"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404616"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404617"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404618"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:STEPDECK"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:101"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:102"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:103"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:104"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:218"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:222"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:912"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV01"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV02"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV03"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV04"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV05"
+    },
+    {
+      "description": "RE DELIVERY FEE",
+      "hidden": false,
+      "name": "RED"
+    },
+    {
+      "description": "REEFER SURCHARGE",
+      "hidden": false,
+      "name": "REE"
+    },
+    {
+      "description": "RELOAD",
+      "hidden": false,
+      "name": "REL"
+    },
+    {
+      "description": "REMOVAL OF PLACARDS",
+      "hidden": false,
+      "name": "REM"
+    },
+    {
+      "description": "REWORK PALLETS",
+      "hidden": false,
+      "name": "REWORK"
+    },
+    {
+      "description": "RUSH FEE",
+      "hidden": false,
+      "name": "RUSH"
+    },
+    {
+      "description": "REWORK OVERWEIGHT",
+      "hidden": false,
+      "name": "RWO"
+    },
+    {
+      "hidden": true,
+      "name": "Reimb Subt"
+    },
+    {
+      "description": "SCALING",
+      "hidden": false,
+      "name": "SCALE"
+    },
+    {
+      "description": "SCALE FROM YARD",
+      "hidden": false,
+      "name": "SCALEY"
+    },
+    {
+      "description": "SCALE TICKET",
+      "hidden": false,
+      "name": "SCT"
+    },
+    {
+      "description": "SEAL",
+      "hidden": false,
+      "name": "SEAL"
+    },
+    {
+      "description": "SEGREGATION",
+      "hidden": false,
+      "name": "SEG"
+    },
+    {
+      "description": "SHUTTLE",
+      "hidden": false,
+      "name": "SHU"
+    },
+    {
+      "description": "SHUTTLE EMPTY",
+      "hidden": false,
+      "name": "SHUE"
+    },
+    {
+      "description": "SHRINK WRAP",
+      "hidden": false,
+      "name": "SHW"
+    },
+    {
+      "description": "SPECIAL REQUEST FEE",
+      "hidden": false,
+      "name": "SRF"
+    },
+    {
+      "description": "STREET TURN",
+      "hidden": false,
+      "name": "ST"
+    },
+    {
+      "description": "STEP DECK",
+      "hidden": false,
+      "name": "STDE"
+    },
+    {
+      "description": "STOP OFF",
+      "hidden": false,
+      "name": "STOP"
+    },
+    {
+      "description": "PEAK SURCHARGE",
+      "hidden": false,
+      "name": "SUR"
+    },
+    {
+      "description": "SURCHARGE",
+      "hidden": false,
+      "name": "SURO"
+    },
+    {
+      "description": "STAY WITH FEE",
+      "hidden": false,
+      "name": "SWF"
+    },
+    {
+      "description": "SECURITY",
+      "hidden": true,
+      "name": "Security"
+    },
+    {
+      "hidden": true,
+      "name": "Security Deposit"
+    },
+    {
+      "description": "TARPING",
+      "hidden": false,
+      "name": "TAR"
+    },
+    {
+      "description": "TOLL FEE",
+      "hidden": false,
+      "name": "TF"
+    },
+    {
+      "description": "TIE DOWN",
+      "hidden": false,
+      "name": "TIE"
+    },
+    {
+      "description": "TRANSLOAD",
+      "hidden": false,
+      "name": "TL"
+    },
+    {
+      "description": "TRANSLOAD CREDIT",
+      "hidden": false,
+      "name": "TLC"
+    },
+    {
+      "description": "PALLETIZED TRANSLOAD",
+      "hidden": false,
+      "name": "TLP"
+    },
+    {
+      "description": "TIRE REPAIR",
+      "hidden": false,
+      "name": "TR"
+    },
+    {
+      "description": "TRIAXLE ADDTL USAGE DAYS",
+      "hidden": false,
+      "name": "TRIA"
+    },
+    {
+      "description": "TRIAXLE FEE, LONG HAUL",
+      "hidden": false,
+      "name": "TRIL"
+    },
+    {
+      "description": "TRIAXLE USAGE",
+      "hidden": false,
+      "name": "TRIO"
+    },
+    {
+      "description": "TRIAXLE RENTAL",
+      "hidden": false,
+      "name": "TRIS"
+    },
+    {
+      "description": "TRUCK SALES",
+      "hidden": false,
+      "name": "TRU"
+    },
+    {
+      "description": "TRANSPORTATION",
+      "hidden": true,
+      "name": "Transportation"
+    },
+    {
+      "hidden": true,
+      "name": "Triaxle"
+    },
+    {
+      "description": "UNLOAD FREIGHT",
+      "hidden": false,
+      "name": "UNL"
+    },
+    {
+      "description": "UNTIE",
+      "hidden": false,
+      "name": "UNTIE"
+    },
+    {
+      "hidden": true,
+      "name": "Utilities"
+    },
+    {
+      "hidden": true,
+      "name": "Validation/Bonded"
+    },
+    {
+      "description": "WAREHOUSE HANDLING",
+      "hidden": false,
+      "name": "WH"
+    },
+    {
+      "description": "WAREHOUSE STORAGE",
+      "hidden": false,
+      "name": "WHS"
+    },
+    {
+      "description": "WAREHOUSE OVERTIME",
+      "hidden": false,
+      "name": "WOT"
+    },
+    {
+      "description": "WAIT TIME CONSIGNEE",
+      "hidden": false,
+      "name": "WTC"
+    },
+    {
+      "description": "WAIT TIME LONG HAUL",
+      "hidden": false,
+      "name": "WTL"
+    },
+    {
+      "description": "WAITING TIME PORT",
+      "hidden": false,
+      "name": "WTP"
+    },
+    {
+      "hidden": true,
+      "name": "Waiting Time"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling:Block & Brace/Rework"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling:Pallet Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling:Reefer Plug In"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling:Transload"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Rent"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse:Warehouse Storage"
+    },
+    {
+      "hidden": true,
+      "name": "Weekend Delivery"
+    },
+    {
+      "description": "YARD STOP FSC",
+      "hidden": false,
+      "name": "YFS"
+    },
+    {
+      "description": "YARD STORAGE",
+      "hidden": false,
+      "name": "YS"
+    },
+    {
+      "description": "YARD STORAGE CREDIT",
+      "hidden": false,
+      "name": "YSC"
+    },
+    {
+      "description": "YARD STOP EMPTY",
+      "hidden": false,
+      "name": "YSE"
+    },
+    {
+      "description": "YARD SHUTTLE",
+      "hidden": false,
+      "name": "YSH"
+    },
+    {
+      "description": "YARD STOP LOAD",
+      "hidden": false,
+      "name": "YSL"
+    }
+  ],
+  "terms": [
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "1% 10 Net 30"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "2% 10 Net 30"
+    },
+    {
+      "days": 30,
+      "hidden": true,
+      "name": "30"
+    },
+    {
+      "days": 30,
+      "hidden": true,
+      "name": "30 DAYS"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "CASH"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "COD"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "CREDIT CARD"
+    },
+    {
+      "days": 90,
+      "hidden": false,
+      "name": "Consignment"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "Due on receipt"
+    },
+    {
+      "days": 21,
+      "hidden": false,
+      "name": "NET 21  DAYS"
+    },
+    {
+      "days": 21,
+      "hidden": false,
+      "name": "NET 21 DAYS"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "NET 30"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "NET 30  DAYS"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "NET 30 DAYS"
+    },
+    {
+      "days": 45,
+      "hidden": false,
+      "name": "NET 45  DAYS"
+    },
+    {
+      "days": 15,
+      "hidden": false,
+      "name": "NET15"
+    },
+    {
+      "days": 21,
+      "hidden": true,
+      "name": "NET21"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "NET30"
+    },
+    {
+      "days": 45,
+      "hidden": false,
+      "name": "NET45"
+    },
+    {
+      "days": 10,
+      "hidden": false,
+      "name": "Net 10"
+    },
+    {
+      "days": 15,
+      "hidden": false,
+      "name": "Net 15"
+    },
+    {
+      "days": 21,
+      "hidden": false,
+      "name": "Net 21"
+    },
+    {
+      "days": 6,
+      "hidden": false,
+      "name": "Net 6"
+    },
+    {
+      "days": 60,
+      "hidden": false,
+      "name": "Net 60"
+    },
+    {
+      "days": 7,
+      "hidden": false,
+      "name": "Net 7"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "QUICK PAY"
+    },
+    {
+      "days": 1,
+      "hidden": false,
+      "name": "net-1"
+    }
+  ]
+};
+  /* QB_LISTS_END */
 
   var textDecoder = new TextDecoder("windows-1252");
   var byteForChar = new Map();
@@ -429,30 +2075,386 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
     return base + "_IMPORT-READY";
   }
 
+  var ACTIVE_ITEMS = [];
+  var ACTIVE_TERMS = [];
+  var ACTIVE_ITEM_NAMES = Object.create(null);
+  var ACTIVE_TERM_NAMES = Object.create(null);
+  var ACTIVE_CLASSES = Object.create(null);
+  var HIDDEN_CLASSES = Object.create(null);
+  var HIDDEN_TERM_NAMES = Object.create(null);
+  var TERM_DAYS = Object.create(null);
+  var ALL_ITEMS = QB_LISTS.invitems;
+  for (var listI = 0; listI < ALL_ITEMS.length; listI++) {
+    if (!ALL_ITEMS[listI].hidden) {
+      ACTIVE_ITEMS.push(ALL_ITEMS[listI]);
+      ACTIVE_ITEM_NAMES[ALL_ITEMS[listI].name] = true;
+    }
+  }
+  for (var listT = 0; listT < QB_LISTS.terms.length; listT++) {
+    var termRow = QB_LISTS.terms[listT];
+    if (!termRow.hidden) {
+      ACTIVE_TERMS.push(termRow);
+      ACTIVE_TERM_NAMES[termRow.name] = true;
+      if (termRow.days != null) TERM_DAYS[termRow.name] = termRow.days;
+    } else {
+      HIDDEN_TERM_NAMES[termRow.name] = true;
+    }
+  }
+  for (var listC = 0; listC < QB_LISTS.classes.length; listC++) {
+    var classRow = QB_LISTS.classes[listC];
+    if (classRow.hidden) HIDDEN_CLASSES[classRow.name] = true;
+    else ACTIVE_CLASSES[classRow.name] = true;
+  }
+
+  function words(value) {
+    var text = String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (!text) return [];
+    return text.split(/\s+/);
+  }
+
+  function sameWords(left, right) {
+    if (left.length !== right.length) return false;
+    for (var i = 0; i < left.length; i++) if (left[i] !== right[i]) return false;
+    return true;
+  }
+
+  function squash(value) {
+    return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  }
+
+  function containsPhrase(hay, phrase) {
+    if (!phrase.length || hay.length < phrase.length) return false;
+    var last = hay.length - phrase.length;
+    for (var i = 0; i <= last; i++) {
+      var ok = true;
+      for (var j = 0; j < phrase.length; j++) {
+        if (hay[i + j] !== phrase[j]) { ok = false; break; }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  function distance(left, right) {
+    if (left === right) return 0;
+    if (!left) return right.length;
+    if (!right) return left.length;
+    var previous = [];
+    for (var n = 0; n <= right.length; n++) previous.push(n);
+    for (var i = 1; i <= left.length; i++) {
+      var current = [i];
+      for (var j = 1; j <= right.length; j++) {
+        current.push(Math.min(
+          current[j - 1] + 1,
+          previous[j] + 1,
+          previous[j - 1] + (left.charAt(i - 1) === right.charAt(j - 1) ? 0 : 1)
+        ));
+      }
+      previous = current;
+    }
+    return previous[previous.length - 1];
+  }
+
+  function comparePick(a, b) {
+    if (a[0] !== b[0]) return a[0] < b[0] ? -1 : 1;
+    if (a[1] !== b[1]) return a[1] < b[1] ? -1 : 1;
+    if (a[2] < b[2]) return -1;
+    if (a[2] > b[2]) return 1;
+    return 0;
+  }
+
+  function pick(candidates, value) {
+    var folded = value.toLowerCase();
+    var best = candidates[0];
+    var bestKey = [distance(folded, best.name.toLowerCase()), best.name.length, best.name];
+    for (var i = 1; i < candidates.length; i++) {
+      var row = candidates[i];
+      var key = [distance(folded, row.name.toLowerCase()), row.name.length, row.name];
+      if (comparePick(key, bestKey) < 0) {
+        best = row;
+        bestKey = key;
+      }
+    }
+    return best;
+  }
+
+  function sortNames(names) {
+    return names.slice().sort(function (a, b) {
+      if (a < b) return -1;
+      if (a > b) return 1;
+      return 0;
+    });
+  }
+
+  function finish(candidates, value) {
+    var winner = pick(candidates, value);
+    var seen = Object.create(null);
+    var alts = [];
+    for (var i = 0; i < candidates.length; i++) {
+      var name = candidates[i].name;
+      if (name !== winner.name && !seen[name]) {
+        seen[name] = true;
+        alts.push(name);
+      }
+    }
+    return [winner.name, sortNames(alts)];
+  }
+
+  function containedDescriptions(value, minWords) {
+    var valueWords = words(value);
+    var found = [];
+    for (var i = 0; i < ACTIVE_ITEMS.length; i++) {
+      var described = words(ACTIVE_ITEMS[i].description || "");
+      if (described.length >= minWords && containsPhrase(valueWords, described)) found.push(ACTIVE_ITEMS[i]);
+    }
+    if (!found.length) return [];
+    var longest = 0;
+    for (var j = 0; j < found.length; j++) longest = Math.max(longest, words(found[j].description || "").length);
+    var kept = [];
+    for (var k = 0; k < found.length; k++) {
+      if (words(found[k].description || "").length === longest) kept.push(found[k]);
+    }
+    return kept;
+  }
+
+  function matchItem(value) {
+    var folded = value.toLowerCase();
+    var byName = [];
+    for (var i = 0; i < ACTIVE_ITEMS.length; i++) {
+      if (ACTIVE_ITEMS[i].name.toLowerCase() === folded) byName.push(ACTIVE_ITEMS[i]);
+    }
+    if (byName.length) return finish(byName, value);
+    var valueWords = words(value);
+    if (!valueWords.length) return [null, []];
+    var exact = [];
+    for (var e = 0; e < ACTIVE_ITEMS.length; e++) {
+      var described = words(ACTIVE_ITEMS[e].description || "");
+      if (described.length && sameWords(described, valueWords)) exact.push(ACTIVE_ITEMS[e]);
+    }
+    if (exact.length) return finish(exact, value);
+    var prefixed = [];
+    for (var p = 0; p < ACTIVE_ITEMS.length; p++) {
+      var prefix = words(ACTIVE_ITEMS[p].description || "");
+      if (!prefix.length || prefix.length >= valueWords.length) continue;
+      var head = true;
+      for (var h = 0; h < prefix.length; h++) if (valueWords[h] !== prefix[h]) head = false;
+      if (!head) continue;
+      var generic = true;
+      for (var g = prefix.length; g < valueWords.length; g++) {
+        if (!GENERIC_WORDS[valueWords[g]]) generic = false;
+      }
+      if (generic) prefixed.push(ACTIVE_ITEMS[p]);
+    }
+    if (prefixed.length) return finish(prefixed, value);
+    var hiddenName = false;
+    for (var n = 0; n < ALL_ITEMS.length; n++) {
+      if (ALL_ITEMS[n].hidden && ALL_ITEMS[n].name.toLowerCase() === folded) hiddenName = true;
+    }
+    if (hiddenName) {
+      var contained = containedDescriptions(value, 2);
+      if (contained.length) return finish(contained, value);
+    }
+    return [null, []];
+  }
+
+  function termAlternatives(value, winner) {
+    var base = squash(value);
+    var names = [];
+    for (var i = 0; i < ACTIVE_TERMS.length; i++) {
+      var row = ACTIVE_TERMS[i];
+      if (row.name === winner.name || row.days !== winner.days) continue;
+      var squashed = squash(row.name);
+      if (squashed === base || squashed === base + "days") names.push(row.name);
+    }
+    return names;
+  }
+
+  function matchTerm(value) {
+    var folded = value.toLowerCase();
+    var pool = [];
+    for (var i = 0; i < ACTIVE_TERMS.length; i++) {
+      if (ACTIVE_TERMS[i].name.toLowerCase() === folded) pool.push(ACTIVE_TERMS[i]);
+    }
+    if (!pool.length) {
+      var squashed = squash(value);
+      if (squashed) {
+        for (var j = 0; j < ACTIVE_TERMS.length; j++) {
+          if (squash(ACTIVE_TERMS[j].name) === squashed) pool.push(ACTIVE_TERMS[j]);
+        }
+      }
+    }
+    if (!pool.length) return [null, []];
+    var winner = pick(pool, value);
+    var seen = Object.create(null);
+    var alts = termAlternatives(value, winner);
+    for (var a = 0; a < alts.length; a++) seen[alts[a]] = true;
+    for (var p = 0; p < pool.length; p++) {
+      if (pool[p].name !== winner.name) seen[pool[p].name] = true;
+    }
+    return [winner.name, sortNames(Object.keys(seen))];
+  }
+
+  function mapTarget(raw, stripped, itemMap) {
+    if (!itemMap) return [null, null];
+    if (Object.prototype.hasOwnProperty.call(itemMap, raw)) return [raw, itemMap[raw]];
+    if (Object.prototype.hasOwnProperty.call(itemMap, stripped)) return [stripped, itemMap[stripped]];
+    return [null, null];
+  }
+
+  function hiddenItemName(folded) {
+    for (var i = 0; i < ALL_ITEMS.length; i++) {
+      if (ALL_ITEMS[i].hidden && ALL_ITEMS[i].name.toLowerCase() === folded) return true;
+    }
+    return false;
+  }
+
+  function resolveItem(raw, lineNo, itemMap, warnings) {
+    var stripped = pyStrip(raw);
+    if (!stripped) return raw;
+    if (ACTIVE_ITEM_NAMES[raw] || ACTIVE_ITEM_NAMES[stripped]) {
+      var chosen = ACTIVE_ITEM_NAMES[raw] ? raw : stripped;
+      var mapped = mapTarget(raw, stripped, itemMap);
+      if (mapped[0] != null && mapped[1] !== chosen) {
+        warn(warnings, "warning: INVITEM " + pythonRepr(chosen) + " already matches an active QuickBooks item; the item map entry was not applied");
+      }
+      return chosen;
+    }
+    var target = mapTarget(raw, stripped, itemMap);
+    if (target[0] != null) {
+      if (ACTIVE_ITEM_NAMES[target[1]]) return target[1];
+      warn(warnings, "warning: item map target " + pythonRepr(target[1]) + " for " + pythonRepr(target[0]) + " is not an active QuickBooks item; the map entry was ignored");
+    }
+    var matched = matchItem(stripped);
+    if (matched[0] == null) {
+      if (hiddenItemName(stripped.toLowerCase())) {
+        warn(warnings, "warning: line " + lineNo + " INVITEM " + pythonRepr(raw) + " matches a hidden QuickBooks item and has no single active match; left unchanged");
+      } else {
+        warn(warnings, "warning: line " + lineNo + " INVITEM " + pythonRepr(raw) + " is not an active QuickBooks item; left unchanged");
+      }
+      return raw;
+    }
+    if (matched[1].length) {
+      var shown = [];
+      for (var i = 0; i < matched[1].length; i++) shown.push(pythonRepr(matched[1][i]));
+      warn(warnings, "warning: INVITEM " + pythonRepr(stripped) + " has more than one possible QuickBooks item; using " + pythonRepr(matched[0]) + ". Also possible: " + shown.join(", "));
+    }
+    return matched[0];
+  }
+
+  function resolveTerm(raw, lineNo, warnings) {
+    var stripped = pyStrip(raw);
+    if (ACTIVE_TERM_NAMES[raw]) return raw;
+    if (ACTIVE_TERM_NAMES[stripped]) return stripped;
+    if (!stripped) return raw;
+    var matched = matchTerm(stripped);
+    if (matched[0] == null) {
+      if (HIDDEN_TERM_NAMES[stripped] || HIDDEN_TERM_NAMES[raw]) {
+        warn(warnings, "warning: line " + lineNo + " TERMS " + pythonRepr(raw) + " matches a hidden QuickBooks term and has no single active match; left unchanged");
+      } else {
+        warn(warnings, "warning: line " + lineNo + " TERMS " + pythonRepr(raw) + " is not an active QuickBooks term; left unchanged");
+      }
+      return raw;
+    }
+    if (matched[1].length) {
+      var shown = [];
+      for (var i = 0; i < matched[1].length; i++) shown.push(pythonRepr(matched[1][i]));
+      warn(warnings, "warning: TERMS " + pythonRepr(stripped) + " has more than one possible QuickBooks term; using " + pythonRepr(matched[0]) + ". Also possible: " + shown.join(", "));
+    }
+    return matched[0];
+  }
+
+  function overrideTerm(terms, warnings) {
+    if (terms == null) return [null, null];
+    terms = pyStrip(String(terms));
+    if (!terms) return [null, null];
+    if (ACTIVE_TERM_NAMES[terms]) {
+      if (Object.prototype.hasOwnProperty.call(TERM_DAYS, terms)) return [terms, TERM_DAYS[terms]];
+      return [terms, daysInTerms(terms)];
+    }
+    if (HIDDEN_TERM_NAMES[terms]) {
+      warn(warnings, "warning: terms " + pythonRepr(terms) + " matches a hidden QuickBooks term; it was still written");
+    } else {
+      warn(warnings, "warning: terms " + pythonRepr(terms) + " is not an active QuickBooks term; it was still written");
+    }
+    return [terms, daysInTerms(terms)];
+  }
+
+  function shiftDate(invoice, days) {
+    var normalized = fourDigitYear(pyStrip(String(invoice == null ? "" : invoice)));
+    var parsed = parseMDY(normalized, "Y");
+    if (!parsed) return null;
+    var shifted;
+    try {
+      shifted = addDays(parsed, Number(days));
+    } catch (err) {
+      return null;
+    }
+    if (shifted.year < 1 || shifted.year > 9999) return null;
+    return formatMDY(shifted);
+  }
+
+  function formatChangeLines(counts) {
+    if (!counts.length) return ["none"];
+    var rows = counts.slice().sort(function (a, b) {
+      var ao = CHANGE_FIELDS.indexOf(a.field);
+      var bo = CHANGE_FIELDS.indexOf(b.field);
+      if (ao < 0) ao = CHANGE_FIELDS.length;
+      if (bo < 0) bo = CHANGE_FIELDS.length;
+      if (ao !== bo) return ao - bo;
+      if (a.before < b.before) return -1;
+      if (a.before > b.before) return 1;
+      if (a.after < b.after) return -1;
+      if (a.after > b.after) return 1;
+      return 0;
+    });
+    var lines = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      lines.push(row.field + ": " + pythonRepr(row.before) + " -> " + pythonRepr(row.after) + " (" + row.count + ")");
+    }
+    return lines;
+  }
+
   function fixLines(lines, options) {
     options = options || {};
     var warnings = options.warnings || [];
-    var itemMap = options.itemMap == null ? DEFAULT_ITEM_MAP : options.itemMap;
-    var terms = options.terms == null ? DEFAULT_TERMS : pyStrip(String(options.terms));
-    if (!terms) terms = DEFAULT_TERMS;
+    var counts = [];
+    var headers = new Map();
+    var warnedHeaders = new WeakSet();
+    var keep = Object.create(null);
+    var className;
+    for (className in ACTIVE_CLASSES) keep[className] = true;
     var keepList = options.keepClass || [];
-    var keep = new Set(keepList);
+    for (var k = 0; k < keepList.length; k++) keep[keepList[k]] = true;
     var date = options.date ? String(options.date) : "";
     var termsDays = null;
     if (options.termsDays != null && options.termsDays !== "") {
       termsDays = Number(options.termsDays);
       if (!Number.isInteger(termsDays)) throw new Error("terms days must be a whole number");
     }
-    var headers = new Map();
-    var warnedHeaders = new WeakSet();
-    var offset = daysInTerms(terms);
-    if (offset == null) {
-      warn(warnings, "warning: terms " + pythonRepr(terms) + " does not name a number of days; TRNS due dates were left unchanged");
+    var override = overrideTerm(options.terms, warnings);
+    var termsOverride = override[0];
+    var overrideDays = override[1];
+    var closedPeriod = Boolean(date) && termsDays != null;
+    if (termsOverride != null && overrideDays == null && !closedPeriod) {
+      warn(warnings, "warning: terms " + pythonRepr(termsOverride) + " does not name a number of days; TRNS due dates were left unchanged");
     }
-    var closedPeriodDue = Boolean(date) && termsDays != null;
+
+    function note(field, before, after) {
+      if (before === after) return;
+      for (var i = 0; i < counts.length; i++) {
+        var row = counts[i];
+        if (row.field === field && row.before === before && row.after === after) {
+          row.count++;
+          return;
+        }
+      }
+      counts.push({ field: field, before: before, after: after, count: 1 });
+    }
+
     var out = [];
-    for (var li = 0; li < lines.length; li++) {
-      var line = rstripNewlines(String(lines[li]));
+    for (var lineNo = 1; lineNo <= lines.length; lineNo++) {
+      var line = rstripNewlines(String(lines[lineNo - 1]));
       var cols = line.split("\t");
       var tag = cols[0];
       if (tag.startsWith("!")) {
@@ -462,9 +2464,7 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
       }
       var hdr = headers.get(tag);
       if (!hdr) {
-        if (tag === "TRNS") {
-          warn(warnings, "warning: missing !TRNS header; the terms fix was not applied");
-        }
+        if (tag === "TRNS") warn(warnings, "warning: missing !TRNS header; the terms fix was not applied");
         out.push(line);
         continue;
       }
@@ -472,29 +2472,51 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
       var idx = new Map();
       for (var hi = 0; hi < hdr.length; hi++) idx.set(hdr[hi], hi);
 
+      if (idx.has("DATE")) {
+        var dateIdx = idx.get("DATE");
+        var originalDate = cols[dateIdx];
+        var updatedDate = date ? date : fourDigitYear(originalDate);
+        note("DATE", originalDate, updatedDate);
+        cols[dateIdx] = updatedDate;
+      }
       if (idx.has("CLASS")) {
         var classIdx = idx.get("CLASS");
-        var cleaned = stripQuotes(pyStrip(cols[classIdx]));
-        cols[classIdx] = keep.has(cleaned) ? cleaned : "";
+        var originalClass = cols[classIdx];
+        var cleaned = stripQuotes(pyStrip(originalClass));
+        var updatedClass;
+        if (keep[cleaned]) updatedClass = cleaned;
+        else {
+          updatedClass = "";
+          if (HIDDEN_CLASSES[cleaned]) {
+            warn(warnings, "warning: CLASS " + pythonRepr(cleaned) + " matches a hidden QuickBooks class; cleared");
+          }
+        }
+        note("CLASS", originalClass, updatedClass);
+        cols[classIdx] = updatedClass;
       }
       if (idx.has("INVITEM")) {
         var itemIdx = idx.get("INVITEM");
-        var itemName = cols[itemIdx];
-        cols[itemIdx] = Object.prototype.hasOwnProperty.call(itemMap, itemName) ? itemMap[itemName] : itemName;
+        var originalItem = cols[itemIdx];
+        var updatedItem = resolveItem(originalItem, lineNo, options.itemMap, warnings);
+        note("INVITEM", originalItem, updatedItem);
+        cols[itemIdx] = updatedItem;
       }
-      if (date && idx.has("DATE")) cols[idx.get("DATE")] = date;
-      if (idx.has("DUEDATE")) {
-        var dueIdx = idx.get("DUEDATE");
-        if (date && termsDays != null) {
-          var closedParsed = parseMDY(date, "Y");
-          if (!closedParsed) {
-            throw new Error("time data " + pythonRepr(date) + " does not match format '%m/%d/%Y'");
-          }
-          cols[dueIdx] = formatMDY(addDays(closedParsed, termsDays));
+
+      var dueIdx = idx.has("DUEDATE") ? idx.get("DUEDATE") : null;
+      var originalDue = dueIdx != null ? cols[dueIdx] : null;
+      var finalDue = originalDue;
+      if (dueIdx != null && closedPeriod) {
+        var shiftedClosed = shiftDate(date, termsDays);
+        if (shiftedClosed == null) {
+          warn(warnings, "warning: could not recompute DUEDATE from " + pythonRepr(date) + " plus " + termsDays + " days; DUEDATE was left unchanged");
+          finalDue = fourDigitYear(originalDue);
         } else {
-          cols[dueIdx] = fourDigitYear(cols[dueIdx]);
+          finalDue = shiftedClosed;
         }
+      } else if (dueIdx != null) {
+        finalDue = fourDigitYear(originalDue);
       }
+
       if (tag === "TRNS") {
         var missing = [];
         for (var ti = 0; ti < TERMS_COLUMNS.length; ti++) {
@@ -506,19 +2528,29 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
             var label = missing.length === 1 ? "column" : "columns";
             warn(warnings, "warning: missing " + label + " " + missing.join(", ") + "; the terms fix was not applied");
           }
-        } else {
-          cols[idx.get("TERMS")] = terms;
-          if (offset != null && !closedPeriodDue) {
-            var rawDate = cols[idx.get("DATE")];
-            var invoice = fourDigitYear(pyStrip(rawDate));
-            var parsed = parseMDY(invoice, "Y");
-            if (!parsed) {
-              warn(warnings, "warning: could not read TRNS DATE " + pythonRepr(rawDate) + "; DUEDATE was left unchanged");
+        } else if (termsOverride != null) {
+          var originalTerms = cols[idx.get("TERMS")];
+          cols[idx.get("TERMS")] = termsOverride;
+          note("TERMS", originalTerms, termsOverride);
+          if (!closedPeriod && overrideDays != null && dueIdx != null) {
+            var shifted = shiftDate(cols[idx.get("DATE")], overrideDays);
+            if (shifted == null) {
+              warn(warnings, "warning: could not read TRNS DATE " + pythonRepr(cols[idx.get("DATE")]) + "; DUEDATE was left unchanged");
             } else {
-              cols[idx.get("DUEDATE")] = formatMDY(addDays(parsed, offset));
+              finalDue = shifted;
             }
           }
+        } else {
+          var fileTerms = cols[idx.get("TERMS")];
+          var updatedTerms = resolveTerm(fileTerms, lineNo, warnings);
+          note("TERMS", fileTerms, updatedTerms);
+          cols[idx.get("TERMS")] = updatedTerms;
         }
+      }
+
+      if (dueIdx != null) {
+        note("DUEDATE", originalDue, finalDue);
+        cols[dueIdx] = finalDue;
       }
 
       var rendered;
@@ -534,11 +2566,18 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
       }
       out.push(rendered);
     }
+
+    var formatted = formatChangeLines(counts);
+    if (options.changes) {
+      options.changes.length = 0;
+      for (var c = 0; c < formatted.length; c++) options.changes.push(formatted[c]);
+    }
     return out;
   }
 
   function fixFileBytes(inputBytes, options) {
     var warnings = [];
+    var changes = [];
     var bytes = asUint8(inputBytes);
     var text = decodeBytes(bytes);
     var rawLines = readLines(text);
@@ -548,6 +2587,7 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
       if (Object.prototype.hasOwnProperty.call(options, key)) merged[key] = options[key];
     }
     merged.warnings = warnings;
+    merged.changes = changes;
     var fixed = fixLines(rawLines, merged);
     var output = fixed.join("\r\n") + "\r\n";
     var originalLines = [];
@@ -556,6 +2596,7 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
       bytes: encodeBytes(output),
       lines: fixed,
       warnings: warnings,
+      changes: changes,
       originalLines: originalLines
     };
   }
@@ -563,8 +2604,7 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
   globalThis.TriniumIifFix = {
     LOGIC_VERSION: LOGIC_VERSION,
     WEB_VERSION: WEB_VERSION,
-    DEFAULT_TERMS: DEFAULT_TERMS,
-    DEFAULT_ITEM_MAP: DEFAULT_ITEM_MAP,
+    QB_LISTS: QB_LISTS,
     fixLines: fixLines,
     fixFileBytes: fixFileBytes,
     importReadyName: importReadyName,
@@ -592,6 +2632,7 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
   var daysInput = document.getElementById("termsDays");
   var keepInput = document.getElementById("keepClass");
   var errorBox = document.getElementById("error");
+  var changesBox = document.getElementById("changes");
   var warnBox = document.getElementById("warnings");
   var preview = document.getElementById("preview");
   var download = document.getElementById("download");
@@ -611,6 +2652,8 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
     errorBox.textContent = message;
     warnBox.hidden = true;
     warnBox.replaceChildren();
+    changesBox.hidden = true;
+    changesBox.replaceChildren();
     preview.replaceChildren();
   }
 
@@ -748,9 +2791,14 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
     return art;
   }
 
-  function renderPreview(originalLines, fixedLines, warnings, cutoffDate) {
+  function renderPreview(originalLines, fixedLines, warnings, changes, cutoffDate) {
     preview.replaceChildren();
     warnBox.replaceChildren();
+    changesBox.replaceChildren();
+    changesBox.hidden = false;
+    changesBox.append(el("h2", null, "Changes made"));
+    var changeLines = changes && changes.length ? changes : ["none"];
+    for (var c = 0; c < changeLines.length; c++) changesBox.append(el("p", null, changeLines[c]));
     if (warnings.length) {
       warnBox.hidden = false;
       warnBox.append(el("h2", null, "Warnings"));
@@ -803,7 +2851,7 @@ footer { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
     fixedBytes = result.bytes;
     download.disabled = false;
     download.textContent = "Download " + api.importReadyName(sourceName);
-    renderPreview(result.originalLines, result.lines, result.warnings, options.date);
+    renderPreview(result.originalLines, result.lines, result.warnings, result.changes, options.date);
   }
 
   function loadFile(file) {

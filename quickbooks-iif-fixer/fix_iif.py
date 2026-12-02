@@ -1,48 +1,229 @@
 #!/usr/bin/env python3
-"""Clean a TMS-generated QuickBooks IIF invoice export so it imports cleanly.
+"""Clean a Trinium QuickBooks IIF invoice so Desktop will import it.
 
-Fixes:
-  * long TMS item names -> QuickBooks item codes (QB error 11585 "Item does not exist")
-  * quoted/unknown values in the CLASS column        (QB error 3140 invalid Class reference)
-  * TERMS written as a term QuickBooks has (default Net 30) and DUEDATE set to
-    DATE plus the number of days in that term       (QB error 11710 "Terms does not exist")
-  * invoice dates in a closed period (--date) and due-date recompute (--terms-days)
-  * 2-digit-year due dates -> 4-digit
+An item, term, or class is already valid only when it equals an active
+QuickBooks name (HIDDEN=N). Hidden names are matched to the closest active
+name. Dates change only when the year has two digits, plus the closed-period
+options. The list names live in qb_lists.json.
 """
-import argparse, json, re, sys
+import argparse
+import json
+import re
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
 
-VERSION = "1.1.0"
-DEFAULT_TERMS = "Net 30"
+VERSION = "1.2.0"
 _TERMS_COLUMNS = ("DATE", "DUEDATE", "TERMS")
-
-DEFAULT_ITEM_MAP = {
-    "Drayage": "DR",
-    "Fuel Surcharge": "FS",
-    "PRE PULL": "PRE",
-    "PER DIEM": "PD",
-    "Chassis Rental": "CHR",
-}
+_CHANGE_FIELDS = ("INVITEM", "TERMS", "CLASS", "DATE", "DUEDATE")
+_GENERIC_WORDS = {"charge", "charges", "fee", "fees"}
 
 
-def four_digit_year(d):
-    d = d.strip()
-    if not d:
-        return d
+def lists_path():
+    if getattr(sys, "frozen", False):
+        return Path(sys._MEIPASS) / "qb_lists.json"
+    return Path(__file__).resolve().parent / "qb_lists.json"
+
+
+def load_qb_lists(path=None):
+    path = Path(path) if path else lists_path()
+    with path.open(encoding="utf-8") as handle:
+        data = json.load(handle)
+    items = [_item_row(row) for row in data["invitems"]]
+    terms = [_term_row(row) for row in data["terms"]]
+    classes = [_class_row(row) for row in data["classes"]]
+    active_items = [row for row in items if not row["hidden"]]
+    active_terms = [row for row in terms if not row["hidden"]]
+    return {
+        "items": items,
+        "terms": terms,
+        "classes": classes,
+        "active_items": active_items,
+        "active_terms": active_terms,
+        "active_item_names": {row["name"] for row in active_items},
+        "active_term_names": {row["name"] for row in active_terms},
+        "active_classes": {row["name"] for row in classes if not row["hidden"]},
+        "hidden_classes": {row["name"] for row in classes if row["hidden"]},
+        "hidden_term_names": {row["name"] for row in terms if row["hidden"]},
+        "term_days": {
+            row["name"]: row["days"]
+            for row in active_terms
+            if row["days"] is not None
+        },
+    }
+
+
+def _item_row(row):
+    return {
+        "name": row["name"],
+        "hidden": bool(row.get("hidden")),
+        "description": row.get("description") or "",
+    }
+
+
+def _term_row(row):
+    days = row.get("days")
+    return {
+        "name": row["name"],
+        "hidden": bool(row.get("hidden")),
+        "days": None if days is None else int(days),
+    }
+
+
+def _class_row(row):
+    return {"name": row["name"], "hidden": bool(row.get("hidden"))}
+
+
+QB = load_qb_lists()
+
+
+def four_digit_year(value):
+    text = value.strip()
+    if not text:
+        return text
     for fmt in ("%m/%d/%Y", "%m/%d/%y"):
         try:
-            return datetime.strptime(d, fmt).strftime("%m/%d/%Y")
+            return datetime.strptime(text, fmt).strftime("%m/%d/%Y")
         except ValueError:
             pass
-    return d
+    return text
 
 
 def days_in_terms(terms):
-    """Return the day count named by a term such as 'Net 30'."""
+    """Return the last number in a term name such as 'Net 30'."""
     numbers = re.findall(r"\d+", terms or "")
     if not numbers:
         return None
     return int(numbers[-1])
+
+
+def _words(value):
+    return re.sub(r"[^a-z0-9]+", " ", (value or "").casefold()).split()
+
+
+def _squash(value):
+    return re.sub(r"[^a-z0-9]+", "", (value or "").casefold())
+
+
+def _phrase_at(words, phrase, start):
+    size = len(phrase)
+    return words[start:start + size] == phrase
+
+
+def _contains_phrase(words, phrase):
+    if not phrase or len(words) < len(phrase):
+        return False
+    last = len(words) - len(phrase)
+    return any(_phrase_at(words, phrase, index) for index in range(last + 1))
+
+
+def _distance(left, right):
+    if left == right:
+        return 0
+    if not left:
+        return len(right)
+    if not right:
+        return len(left)
+    previous = list(range(len(right) + 1))
+    for i, ca in enumerate(left, 1):
+        current = [i]
+        for j, cb in enumerate(right, 1):
+            current.append(min(
+                current[j - 1] + 1,
+                previous[j] + 1,
+                previous[j - 1] + (ca != cb),
+            ))
+        previous = current
+    return previous[-1]
+
+
+def _pick(candidates, value):
+    folded = value.casefold()
+    return min(candidates, key=lambda row: (
+        _distance(folded, row["name"].casefold()),
+        len(row["name"]),
+        row["name"],
+    ))
+
+
+def _finish(candidates, value):
+    winner = _pick(candidates, value)
+    alts = sorted({row["name"] for row in candidates if row["name"] != winner["name"]})
+    return winner["name"], alts
+
+
+def _contained_descriptions(value, min_words):
+    words = _words(value)
+    found = []
+    for row in QB["active_items"]:
+        described = _words(row["description"])
+        if len(described) >= min_words and _contains_phrase(words, described):
+            found.append(row)
+    if not found:
+        return []
+    longest = max(len(_words(row["description"])) for row in found)
+    return [row for row in found if len(_words(row["description"])) == longest]
+
+
+def _match_item(value):
+    """Return (active name, other plausible names) or (None, [])."""
+    folded = value.casefold()
+    by_name = [row for row in QB["active_items"] if row["name"].casefold() == folded]
+    if by_name:
+        return _finish(by_name, value)
+    words = _words(value)
+    if not words:
+        return None, []
+    exact = [
+        row for row in QB["active_items"]
+        if row["description"] and _words(row["description"]) == words
+    ]
+    if exact:
+        return _finish(exact, value)
+    prefixed = []
+    for row in QB["active_items"]:
+        described = _words(row["description"])
+        if not described or len(described) >= len(words):
+            continue
+        if words[:len(described)] == described and all(word in _GENERIC_WORDS for word in words[len(described):]):
+            prefixed.append(row)
+    if prefixed:
+        return _finish(prefixed, value)
+    hidden_name = any(row["hidden"] and row["name"].casefold() == folded for row in QB["items"])
+    if hidden_name:
+        contained = _contained_descriptions(value, 2)
+        if contained:
+            return _finish(contained, value)
+    return None, []
+
+
+def _term_alternatives(value, winner):
+    base = _squash(value)
+    days = winner.get("days")
+    names = []
+    for row in QB["active_terms"]:
+        if row["name"] == winner["name"] or row.get("days") != days:
+            continue
+        squashed = _squash(row["name"])
+        if squashed == base or squashed == base + "days":
+            names.append(row["name"])
+    return names
+
+
+def _match_term(value):
+    folded = value.casefold()
+    by_name = [row for row in QB["active_terms"] if row["name"].casefold() == folded]
+    pool = by_name
+    if not pool:
+        squashed = _squash(value)
+        if squashed:
+            pool = [row for row in QB["active_terms"] if _squash(row["name"]) == squashed]
+    if not pool:
+        return None, []
+    winner = _pick(pool, value)
+    alts = set(_term_alternatives(value, winner))
+    alts.update(row["name"] for row in pool if row["name"] != winner["name"])
+    return winner["name"], sorted(alts)
 
 
 def _warn(warnings, message):
@@ -51,25 +232,177 @@ def _warn(warnings, message):
         print(message, file=sys.stderr)
 
 
-def fix_lines(lines, item_map=None, keep_class=None, date=None, terms_days=None, terms=None, warnings=None):
-    item_map = DEFAULT_ITEM_MAP if item_map is None else item_map
-    terms = DEFAULT_TERMS if terms is None else str(terms).strip() or DEFAULT_TERMS
-    if warnings is None:
-        warnings = []
-    keep = set(keep_class or [])
-    headers = {}
-    warned_headers = set()
-    offset = days_in_terms(terms)
-    if offset is None:
+def _map_target(raw, stripped, item_map):
+    if not item_map:
+        return None, None
+    if raw in item_map:
+        return raw, item_map[raw]
+    if stripped in item_map:
+        return stripped, item_map[stripped]
+    return None, None
+
+
+def _resolve_item(raw, line_no, item_map, warnings):
+    stripped = raw.strip()
+    if not stripped:
+        return raw
+    active = QB["active_item_names"]
+    if raw in active or stripped in active:
+        key, target = _map_target(raw, stripped, item_map)
+        chosen = raw if raw in active else stripped
+        if key is not None and target != chosen:
+            _warn(
+                warnings,
+                f"warning: INVITEM {chosen!r} already matches an active QuickBooks item; "
+                "the item map entry was not applied",
+            )
+        return chosen
+    key, target = _map_target(raw, stripped, item_map)
+    if key is not None:
+        if target in active:
+            return target
         _warn(
             warnings,
-            f"warning: terms {terms!r} does not name a number of days; TRNS due dates were left unchanged",
+            f"warning: item map target {target!r} for {key!r} is not an active QuickBooks item; "
+            "the map entry was ignored",
         )
-    # --date together with --terms-days is the existing closed-period redate.
-    # That pair still decides DUEDATE. The terms name is written either way.
-    closed_period_due = bool(date) and terms_days is not None
+    match, alts = _match_item(stripped)
+    if match is None:
+        hidden = any(row["hidden"] and row["name"].casefold() == stripped.casefold() for row in QB["items"])
+        if hidden:
+            _warn(
+                warnings,
+                f"warning: line {line_no} INVITEM {raw!r} matches a hidden QuickBooks item "
+                "and has no single active match; left unchanged",
+            )
+        else:
+            _warn(
+                warnings,
+                f"warning: line {line_no} INVITEM {raw!r} is not an active QuickBooks item; left unchanged",
+            )
+        return raw
+    if alts:
+        shown = ", ".join(repr(name) for name in alts)
+        _warn(
+            warnings,
+            f"warning: INVITEM {stripped!r} has more than one possible QuickBooks item; "
+            f"using {match!r}. Also possible: {shown}",
+        )
+    return match
+
+
+def _resolve_term(raw, line_no, warnings):
+    stripped = raw.strip()
+    active = QB["active_term_names"]
+    if raw in active:
+        return raw
+    if stripped in active:
+        return stripped
+    if not stripped:
+        return raw
+    match, alts = _match_term(stripped)
+    if match is None:
+        hidden = stripped in QB["hidden_term_names"] or raw in QB["hidden_term_names"]
+        if hidden:
+            _warn(
+                warnings,
+                f"warning: line {line_no} TERMS {raw!r} matches a hidden QuickBooks term "
+                "and has no single active match; left unchanged",
+            )
+        else:
+            _warn(
+                warnings,
+                f"warning: line {line_no} TERMS {raw!r} is not an active QuickBooks term; left unchanged",
+            )
+        return raw
+    if alts:
+        shown = ", ".join(repr(name) for name in alts)
+        _warn(
+            warnings,
+            f"warning: TERMS {stripped!r} has more than one possible QuickBooks term; "
+            f"using {match!r}. Also possible: {shown}",
+        )
+    return match
+
+
+def _override_term(terms, warnings):
+    """Return (name or None, day count or None) for an explicit --terms value."""
+    if terms is None:
+        return None, None
+    terms = str(terms).strip()
+    if not terms:
+        return None, None
+    if terms in QB["active_term_names"]:
+        if terms in QB["term_days"]:
+            return terms, QB["term_days"][terms]
+        return terms, days_in_terms(terms)
+    if terms in QB["hidden_term_names"]:
+        _warn(
+            warnings,
+            f"warning: terms {terms!r} matches a hidden QuickBooks term; it was still written",
+        )
+    else:
+        _warn(
+            warnings,
+            f"warning: terms {terms!r} is not an active QuickBooks term; it was still written",
+        )
+    return terms, days_in_terms(terms)
+
+
+def _shift_date(invoice, days):
+    try:
+        parsed = datetime.strptime(four_digit_year(invoice.strip()), "%m/%d/%Y")
+        shifted = parsed + timedelta(days=int(days))
+    except (OverflowError, OSError, ValueError):
+        return None
+    if shifted.year < 1 or shifted.year > 9999:
+        return None
+    return shifted.strftime("%m/%d/%Y")
+
+
+def _format_changes(counts):
+    if not counts:
+        return ["none"]
+
+    def sort_key(item):
+        field, before, after = item
+        try:
+            order = _CHANGE_FIELDS.index(field)
+        except ValueError:
+            order = len(_CHANGE_FIELDS)
+        return (order, before, after)
+
+    lines = []
+    for field, before, after in sorted(counts, key=sort_key):
+        lines.append(f"{field}: {before!r} -> {after!r} ({counts[(field, before, after)]})")
+    return lines
+
+
+def fix_lines(lines, item_map=None, keep_class=None, date=None, terms_days=None, terms=None, warnings=None, changes=None):
+    if warnings is None:
+        warnings = []
+    counts = {}
+    headers = {}
+    warned_headers = set()
+    keep = set(QB["active_classes"])
+    keep.update(keep_class or [])
+    terms_override, override_days = _override_term(terms, warnings)
+    if terms_override is not None and override_days is None and not (date and terms_days is not None):
+        _warn(
+            warnings,
+            f"warning: terms {terms_override!r} does not name a number of days; "
+            "TRNS due dates were left unchanged",
+        )
+    closed_period = bool(date) and terms_days is not None
+
+    def note(field, before, after):
+        if before == after:
+            return
+        key = (field, before, after)
+        counts[key] = counts.get(key, 0) + 1
+
     out = []
-    for raw in lines:
+    for line_no, raw in enumerate(lines, start=1):
         line = raw.rstrip("\r\n")
         cols = line.split("\t")
         tag = cols[0]
@@ -80,58 +413,91 @@ def fix_lines(lines, item_map=None, keep_class=None, date=None, terms_days=None,
         hdr = headers.get(tag)
         if not hdr:
             if tag == "TRNS":
-                _warn(
-                    warnings,
-                    "warning: missing !TRNS header; the terms fix was not applied",
-                )
+                _warn(warnings, "warning: missing !TRNS header; the terms fix was not applied")
             out.append(line)
             continue
         cols += [""] * (len(hdr) - len(cols))
         idx = {name: i for i, name in enumerate(hdr)}
 
+        if "DATE" in idx:
+            original = cols[idx["DATE"]]
+            updated = date if date else four_digit_year(original)
+            note("DATE", original, updated)
+            cols[idx["DATE"]] = updated
         if "CLASS" in idx:
-            c = cols[idx["CLASS"]].strip().strip('"')
-            cols[idx["CLASS"]] = c if c in keep else ""
-        if "INVITEM" in idx:
-            it = cols[idx["INVITEM"]]
-            cols[idx["INVITEM"]] = item_map.get(it, it)
-        if date and "DATE" in idx:
-            cols[idx["DATE"]] = date
-        if "DUEDATE" in idx:
-            if date and terms_days is not None:
-                due = datetime.strptime(date, "%m/%d/%Y") + timedelta(days=terms_days)
-                cols[idx["DUEDATE"]] = due.strftime("%m/%d/%Y")
+            original = cols[idx["CLASS"]]
+            cleaned = original.strip().strip('"')
+            if cleaned in keep:
+                updated = cleaned
             else:
-                cols[idx["DUEDATE"]] = four_digit_year(cols[idx["DUEDATE"]])
+                updated = ""
+                if cleaned in QB["hidden_classes"]:
+                    _warn(
+                        warnings,
+                        f"warning: CLASS {cleaned!r} matches a hidden QuickBooks class; cleared",
+                    )
+            note("CLASS", original, updated)
+            cols[idx["CLASS"]] = updated
+        if "INVITEM" in idx:
+            original = cols[idx["INVITEM"]]
+            updated = _resolve_item(original, line_no, item_map, warnings)
+            note("INVITEM", original, updated)
+            cols[idx["INVITEM"]] = updated
+
+        due_idx = idx.get("DUEDATE")
+        original_due = cols[due_idx] if due_idx is not None else None
+        final_due = original_due
+        if due_idx is not None and closed_period:
+            shifted = _shift_date(date, terms_days)
+            if shifted is None:
+                _warn(
+                    warnings,
+                    f"warning: could not recompute DUEDATE from {date!r} plus {terms_days} days; "
+                    "DUEDATE was left unchanged",
+                )
+                final_due = four_digit_year(original_due)
+            else:
+                final_due = shifted
+        elif due_idx is not None:
+            final_due = four_digit_year(original_due)
+
         if tag == "TRNS":
             missing = [name for name in _TERMS_COLUMNS if name not in idx]
             if missing:
                 if id(hdr) not in warned_headers:
                     warned_headers.add(id(hdr))
-                    names = ", ".join(missing)
                     label = "column" if len(missing) == 1 else "columns"
                     _warn(
                         warnings,
-                        f"warning: missing {label} {names}; the terms fix was not applied",
+                        f"warning: missing {label} {', '.join(missing)}; the terms fix was not applied",
                     )
-            else:
-                cols[idx["TERMS"]] = terms
-                if offset is not None and not closed_period_due:
-                    invoice = four_digit_year(cols[idx["DATE"]].strip())
-                    try:
-                        parsed = datetime.strptime(invoice, "%m/%d/%Y")
-                    except ValueError:
+            elif terms_override is not None:
+                original_terms = cols[idx["TERMS"]]
+                cols[idx["TERMS"]] = terms_override
+                note("TERMS", original_terms, terms_override)
+                if not closed_period and override_days is not None and due_idx is not None:
+                    shifted = _shift_date(cols[idx["DATE"]], override_days)
+                    if shifted is None:
                         shown = cols[idx["DATE"]]
                         _warn(
                             warnings,
                             f"warning: could not read TRNS DATE {shown!r}; DUEDATE was left unchanged",
                         )
                     else:
-                        cols[idx["DUEDATE"]] = (parsed + timedelta(days=offset)).strftime("%m/%d/%Y")
+                        final_due = shifted
+            else:
+                original_terms = cols[idx["TERMS"]]
+                updated = _resolve_term(original_terms, line_no, warnings)
+                note("TERMS", original_terms, updated)
+                cols[idx["TERMS"]] = updated
+
+        if due_idx is not None:
+            note("DUEDATE", original_due, final_due)
+            cols[due_idx] = final_due
+
         if tag == "TRNS":
             rendered = "\t".join(cols)
         elif tag == "SPL" and "CLASS" in idx:
-            # Keep a blank CLASS column (a trailing tab). Still drop empty columns after it.
             end = len(cols)
             keep_through = idx["CLASS"] + 1
             while end > keep_through and cols[end - 1] == "":
@@ -140,36 +506,54 @@ def fix_lines(lines, item_map=None, keep_class=None, date=None, terms_days=None,
         else:
             rendered = "\t".join(cols).rstrip("\t")
         out.append(rendered)
+
+    formatted = _format_changes(counts)
+    if changes is not None:
+        changes[:] = formatted
     return out
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("input")
-    ap.add_argument("output")
-    ap.add_argument("--map", help="JSON file of {TMS item name: QB item code}")
-    ap.add_argument("--keep-class", action="append", default=[],
-                    help="class value that exists in QuickBooks and should be kept (repeatable)")
-    ap.add_argument("--date", help="rewrite invoice/line dates to MM/DD/YYYY")
-    ap.add_argument("--terms-days", type=int,
-                    help="with --date, recompute the due date as that date plus N days "
-                         "(overrides the day count in --terms)")
-    ap.add_argument("--terms", default=DEFAULT_TERMS,
-                    help="terms name written on every TRNS line (default: Net 30). "
-                         "The due date is DATE plus the number of days in the name")
-    a = ap.parse_args(argv)
-    if a.date:
-        datetime.strptime(a.date, "%m/%d/%Y")
-    item_map = DEFAULT_ITEM_MAP
-    if a.map:
-        with open(a.map) as f:
-            item_map = json.load(f)
-    with open(a.input, newline="") as f:
-        lines = f.readlines()
-    out = fix_lines(lines, item_map, a.keep_class, a.date, a.terms_days, terms=a.terms)
-    with open(a.output, "w", newline="") as f:
-        f.write("\r\n".join(out) + "\r\n")
-    print(f"Wrote {a.output} ({len(out)} lines)", file=sys.stderr)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("input")
+    parser.add_argument("output")
+    parser.add_argument("--map", help="JSON object of extra {exported item: active QuickBooks item} overrides")
+    parser.add_argument("--keep-class", action="append", default=[],
+                        help="additional class value to keep (repeatable). DR, GSL, and OAKLAND are always kept")
+    parser.add_argument("--date", help="rewrite invoice and line dates to this MM/DD/YYYY")
+    parser.add_argument("--terms-days", type=int,
+                        help="with --date, recompute the due date as that date plus N days")
+    parser.add_argument("--terms", default=None,
+                        help="write this terms name on every invoice instead of matching the export")
+    args = parser.parse_args(argv)
+    if args.date:
+        datetime.strptime(args.date, "%m/%d/%Y")
+    item_map = None
+    if args.map:
+        with open(args.map, encoding="utf-8") as handle:
+            item_map = json.load(handle)
+        if not isinstance(item_map, dict) or any(
+            not isinstance(key, str) or not isinstance(value, str) for key, value in item_map.items()
+        ):
+            parser.error('the item map must be a JSON object of strings, for example {"Drayage": "DR"}')
+    with open(args.input, newline="") as handle:
+        lines = handle.readlines()
+    found = []
+    out = fix_lines(
+        lines,
+        item_map,
+        args.keep_class,
+        args.date,
+        args.terms_days,
+        terms=args.terms,
+        changes=found,
+    )
+    with open(args.output, "w", newline="") as handle:
+        handle.write("\r\n".join(out) + "\r\n")
+    print("Changes made:", file=sys.stderr)
+    for line in found:
+        print(line, file=sys.stderr)
+    print(f"Wrote {args.output} ({len(out)} lines)", file=sys.stderr)
 
 
 if __name__ == "__main__":

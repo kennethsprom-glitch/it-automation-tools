@@ -85,121 +85,13 @@ def load_item_map(path):
         not isinstance(key, str) or not isinstance(value, str) for key, value in data.items()
     ):
         raise ValueError(
-            'The item list must look like {"Fuel Surcharge": "FS"}. '
+            'The item list must look like {"Drayage": "DR"}. '
             "Leave the box empty to use the built-in list."
         )
     return data
 
 
-def _data_rows(lines):
-    headers = {}
-    rows = []
-    for raw in lines:
-        cols = raw.rstrip("\r\n").split("\t")
-        tag = cols[0] if cols else ""
-        if tag.startswith("!"):
-            headers[tag[1:]] = cols
-            continue
-        header = headers.get(tag)
-        if not header:
-            continue
-        if len(cols) < len(header):
-            cols = cols + [""] * (len(header) - len(cols))
-        rows.append((cols, {name: index for index, name in enumerate(header)}))
-    return rows
-
-
-def _tally(pairs):
-    order = []
-    counts = {}
-    for pair in pairs:
-        if pair not in counts:
-            order.append(pair)
-            counts[pair] = 0
-        counts[pair] += 1
-    return [(item, counts[item]) for item in order]
-
-
-def _lines_word(count):
-    return "1 line" if count == 1 else f"{count} lines"
-
-
-def summarize_changes(original_lines, fixed_lines):
-    before = _data_rows(original_lines)
-    after = _data_rows(fixed_lines)
-    items = []
-    cleared = []
-    kept = []
-    dates = []
-    terms_changed = []
-    for (left, left_idx), (right, right_idx) in zip(before, after):
-        if "INVITEM" in left_idx and "INVITEM" in right_idx:
-            old = left[left_idx["INVITEM"]]
-            new = right[right_idx["INVITEM"]]
-            if old != new:
-                items.append((old, new))
-        if "CLASS" in left_idx and "CLASS" in right_idx:
-            old = left[left_idx["CLASS"]]
-            new = right[right_idx["CLASS"]]
-            if old != new:
-                if new == "":
-                    cleared.append(old or "(blank)")
-                else:
-                    kept.append(new)
-        for field, label in (("DATE", "Invoice date"), ("DUEDATE", "Due date")):
-            if field in left_idx and field in right_idx:
-                old = left[left_idx[field]]
-                new = right[right_idx[field]]
-                if old != new:
-                    dates.append((label, old, new))
-        if "TERMS" in left_idx and "TERMS" in right_idx:
-            old = left[left_idx["TERMS"]]
-            new = right[right_idx["TERMS"]]
-            if old != new:
-                terms_changed.append((old or "(blank)", new or "(blank)"))
-
-    sections = [f"Items mapped: {len(items)}"]
-    if items:
-        for (old, new), count in _tally(items):
-            sections.append(f"  {old} to {new} ({_lines_word(count)})")
-    else:
-        sections.append("  No item names needed a change.")
-
-    sections.append("")
-    sections.append(f"Classes cleared: {len(cleared)}")
-    if cleared:
-        for old, count in _tally(cleared):
-            sections.append(f"  {old} removed ({_lines_word(count)})")
-    else:
-        sections.append("  No classes needed to be cleared.")
-    if kept:
-        sections.append(f"Classes kept: {len(kept)}")
-        for name, count in _tally(kept):
-            sections.append(f"  {name} ({_lines_word(count)})")
-
-    sections.append("")
-    sections.append(f"Dates changed: {len(dates)}")
-    if dates:
-        for (label, old, new), count in _tally(dates):
-            sections.append(f"  {label} {old} to {new} ({_lines_word(count)})")
-    else:
-        sections.append("  No dates needed a change.")
-
-    sections.append("")
-    sections.append(f"Terms changed: {len(terms_changed)}")
-    if terms_changed:
-        for (old, new), count in _tally(terms_changed):
-            sections.append(f"  {old} to {new} ({_lines_word(count)})")
-    else:
-        sections.append("  No terms needed a change.")
-
-    if len(before) != len(after):
-        sections.append("")
-        sections.append("Some lines could not be compared. Check the saved file before importing it.")
-    return "\n".join(sections)
-
-
-def apply_fix(input_path, output_path, date_text="", terms_text="30", map_path="", keep_text=""):
+def apply_fix(input_path, output_path, date_text="", terms_text="30", map_path="", keep_text="", terms_name=""):
     input_path = (input_path or "").strip()
     output_path = (output_path or "").strip()
     if not input_path:
@@ -218,9 +110,10 @@ def apply_fix(input_path, output_path, date_text="", terms_text="30", map_path="
         raise ValueError("The folder for the fixed file does not exist. Choose another location.")
 
     date = parse_optional_date(date_text)
-    terms = parse_terms_days(terms_text) if date else None
+    terms_days = parse_terms_days(terms_text) if date else None
     item_map = load_item_map(map_path)
     keep = parse_keep_classes(keep_text)
+    chosen_terms = (terms_name or "").strip() or None
 
     with open(source, newline="") as handle:
         original = handle.readlines()
@@ -230,17 +123,20 @@ def apply_fix(input_path, output_path, date_text="", terms_text="30", map_path="
         )
 
     notes = []
+    changes = []
     fixed = fix_iif.fix_lines(
         original,
         item_map=item_map,
         keep_class=keep,
         date=date,
-        terms_days=terms,
+        terms_days=terms_days,
+        terms=chosen_terms,
         warnings=notes,
+        changes=changes,
     )
     with open(target, "w", newline="") as handle:
         handle.write("\r\n".join(fixed) + "\r\n")
-    report = f"Saved {target}\n\n{summarize_changes(original, fixed)}"
+    report = "Saved {0}\n\nChanges made:\n{1}".format(target, "\n".join(changes))
     if notes:
         report += "\n\n" + "\n".join(notes)
     return report
@@ -257,6 +153,7 @@ class App:
         self.output_var = tk.StringVar()
         self.date_var = tk.StringVar()
         self.terms_var = tk.StringVar(value="30")
+        self.terms_name_var = tk.StringVar()
         self.map_var = tk.StringVar()
         self.keep_var = tk.StringVar()
 
@@ -286,6 +183,14 @@ class App:
         self._file_row(outer, "Fixed file to save", self.output_var, self.browse_output, "Save as")
         self._hint(outer, "Filled in next to the original, with _fixed in the name. The original file is not changed.")
 
+        tk.Label(outer, text="Terms name (optional)", anchor="w").pack(fill="x")
+        tk.Entry(outer, textvariable=self.terms_name_var).pack(fill="x", ipady=2, pady=(2, 2))
+        self._hint(
+            outer,
+            "Leave blank to keep an active term and to match Net 30 to NET 30. "
+            "Type a name only when every invoice should use that term.",
+        )
+
         dates = tk.Frame(outer)
         dates.pack(fill="x", pady=(0, 8))
         left = tk.Frame(dates)
@@ -300,13 +205,14 @@ class App:
         tk.Label(right, text="Default 30. Used with the new date.", fg="#444444", anchor="w").pack(fill="x")
 
         self._file_row(outer, "Item list file (optional JSON)", self.map_var, self.browse_map, "Choose file")
-        self._hint(outer, "Leave empty to use the built-in item names.")
+        self._hint(outer, "Leave empty to match names against the active QuickBooks items.")
 
         tk.Label(outer, text="Classes to keep (optional)", anchor="w").pack(fill="x")
         tk.Entry(outer, textvariable=self.keep_var).pack(fill="x", ipady=2, pady=(2, 2))
         self._hint(
             outer,
-            "Comma-separated class names that exist in QuickBooks, for example OPS. Other classes are cleared.",
+            "DR, GSL, and OAKLAND are kept. Quoted charge codes are cleared. "
+            "Add another class only when it already exists in QuickBooks.",
         )
 
         self.fix_button = tk.Button(
@@ -412,6 +318,7 @@ class App:
                 self.terms_var.get(),
                 self.map_var.get(),
                 self.keep_var.get(),
+                self.terms_name_var.get(),
             )
         except ValueError as exc:
             self.set_log(str(exc))

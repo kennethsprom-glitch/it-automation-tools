@@ -18,7 +18,7 @@ EXAMPLE_MAP = HERE / "item_map.example.json"
 
 def test_app_name():
     assert gui.APP_NAME == "Trinium to GSL IIF Fix"
-    assert gui.VERSION == "1.1.0"
+    assert gui.VERSION == "1.2.0"
 
 
 def test_default_output_sits_next_to_input(tmp_path):
@@ -48,14 +48,13 @@ def test_apply_fix_matches_sample(tmp_path):
     report = gui.apply_fix(str(SAMPLE), str(target))
     assert target.read_bytes() == EXPECTED.read_bytes()
     assert "Saved " in report
-    assert "Drayage to DR" in report
-    assert "Fuel Surcharge to FS" in report
-    assert "PER DIEM to PD" in report
-    assert "Items mapped: 3" in report
-    assert "Classes cleared: 4" in report
-    assert '"OPS" removed' in report
-    assert "Dates changed: 1" in report
-    assert "Due date 02/04/26 to 02/04/2026" in report
+    assert "INVITEM: 'Drayage' -> 'DR' (1)" in report
+    assert "INVITEM: 'Fuel Surcharge' -> 'FS' (1)" in report
+    assert "INVITEM: 'PER DIEM' -> 'PD' (1)" in report
+    assert "TERMS: 'Net 30' -> 'NET 30' (1)" in report
+    assert "CLASS: '\"OPS\"' -> '' (1)" in report
+    assert "DUEDATE: '02/04/26' -> '02/04/2026' (1)" in report
+    assert "using 'NET 30'" in report
 
 
 def test_apply_fix_with_map_date_and_kept_class(tmp_path):
@@ -72,11 +71,9 @@ def test_apply_fix_with_map_date_and_kept_class(tmp_path):
     assert "\tDR\t" in text and "\tFS\t" in text and "\tPD\t" in text
     assert "03/02/2026" in text and "04/01/2026" in text
     assert "\tOPS\t" in text
-    assert "Classes kept: 1" in report
-    assert "OPS (1 line)" in report
-    assert '"OPS" removed' not in report
-    assert "Invoice date 01/05/2026 to 03/02/2026" in report
-    assert "Due date 02/04/26 to 04/01/2026" in report
+    assert "CLASS: '\"OPS\"' -> ''" not in report
+    assert "DATE: '01/05/2026' -> '03/02/2026' (4)" in report
+    assert "DUEDATE: '02/04/26' -> '04/01/2026' (1)" in report
 
 
 def test_apply_fix_rewrites_net45_terms(tmp_path):
@@ -86,12 +83,11 @@ def test_apply_fix_rewrites_net45_terms(tmp_path):
     assert data == EXPECTED_NET45.read_bytes()
     assert data.endswith(b"\r\n")
     assert b"\n" not in data.replace(b"\r\n", b"")
-    assert "Net 45 to Net 30 (2 lines)" in report
-    assert "Due date 12/13/2026 to 11/28/2026" in report
-    assert "Due date 01/29/2027 to 01/14/2027" in report
-    assert "Drayage to DR" in report
-    assert "Chassis Rental to CHR" in report
-    assert "warning:" not in report
+    assert "TERMS: 'Net 45' -> 'NET45' (2)" in report
+    assert "Due date" not in report
+    assert "INVITEM: 'Drayage' -> 'DR' (2)" in report
+    assert "INVITEM: 'Chassis Rental' -> 'CHR' (1)" in report
+    assert "using 'NET45'" in report
 
 
 def test_apply_fix_warns_when_a_terms_column_is_missing(tmp_path):
@@ -143,6 +139,7 @@ def test_workflow_publishes_named_exe():
     assert "GITHUB_TOKEN" in workflow
     assert "pytest" in workflow
     assert "--onefile" in workflow
+    assert "qb_lists.json" in workflow
     assert "--windowed" in workflow
 
 
@@ -169,19 +166,19 @@ def test_window_fills_output_and_reports(tmp_path, monkeypatch):
         root.title("check")
         app = gui.App(root)
         assert root.title() == f"{gui.APP_NAME} {gui.VERSION}"
-        assert "1.1.0" in app.root.title()
+        assert "1.2.0" in app.root.title()
         source = tmp_path / "sample_export.iif"
         source.write_bytes(SAMPLE.read_bytes())
         app.input_var.set(str(source))
         root.update_idletasks()
         assert app.output_var.get() == str(tmp_path / "sample_export_fixed.iif")
         assert app.terms_var.get() == "30"
+        assert app.terms_name_var.get() == ""
         app.fix_file()
         log = app.log.get("1.0", "end")
-        assert "Items mapped: 3" in log
-        assert "Classes cleared: 4" in log
-        assert "Dates changed: 1" in log
-        assert "No terms needed a change." in log
+        assert "INVITEM: 'Drayage' -> 'DR' (1)" in log
+        assert "TERMS: 'Net 30' -> 'NET 30' (1)" in log
+        assert "DUEDATE: '02/04/26' -> '02/04/2026' (1)" in log
         assert pathlib.Path(app.output_var.get()).read_bytes() == EXPECTED.read_bytes()
 
         app.fix_file()

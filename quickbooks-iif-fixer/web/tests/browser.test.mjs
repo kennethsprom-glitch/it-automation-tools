@@ -67,17 +67,20 @@ test("file:// page loads a fake sample and the download matches Python", { timeo
     assert.match(preview, /Invoice 9001/);
     assert.match(preview, /ACME HARBOR SAMPLE/);
     assert.match(preview, /Net 45/);
-    assert.match(preview, /Net 30/);
+    assert.match(preview, /NET45/);
     assert.match(preview, /12\/13\/2026/);
-    assert.match(preview, /11\/28\/2026/);
     assert.match(preview, /01\/29\/2027/);
-    assert.match(preview, /01\/14\/2027/);
+    assert.doesNotMatch(preview, /11\/28\/2026/);
+    assert.doesNotMatch(preview, /01\/14\/2027/);
     assert.match(preview, /Drayage/);
     assert.match(preview, /Fuel Surcharge/);
     assert.match(preview, /PRE PULL/);
     assert.match(preview, /PER DIEM/);
     assert.match(preview, /Chassis Rental/);
-    for (const code of ["DR", "FS", "PRE", "PD", "CHR"]) assert.match(preview, new RegExp(`\\b${code}\\b`));
+    assert.match(await page.locator("#changes").innerText(), /Fuel Surcharge/);
+    assert.match(await page.locator("#changes").innerText(), /NET45|Net 45/);
+    assert.match(await page.locator("#warnings").innerText(), /NET45/);
+    assert.match(await page.locator("#warnings").innerText(), /NET 45 {2}DAYS/);
     assert.match(preview, /before/i);
     assert.match(preview, /after/i);
 
@@ -109,8 +112,8 @@ test("file:// custom terms and closed-period downloads match Python", { timeout:
     assertSameBytes(saved.bytes, runCli(sampleNet45, ["--terms", "Net 15"]).bytes, "browser Net 15");
 
     await page.fill("#terms", "Due on receipt");
-    await page.waitForSelector("#warnings");
-    assert.match(await page.locator("#warnings").innerText(), /does not name a number of days/);
+    await page.waitForFunction(() => document.getElementById("changes").innerText.includes("12/13/2026"));
+    assert.equal(await page.locator("#warnings").isHidden(), true);
     saved = await downloadBytes(page);
     assertSameBytes(saved.bytes, runCli(sampleNet45, ["--terms", "Due on receipt"]).bytes, "browser due on receipt");
 
@@ -130,6 +133,7 @@ test("file:// custom terms and closed-period downloads match Python", { timeout:
       "browser closed period",
     );
 
+    await page.fill("#terms", "");
     await page.fill("#date", "01/01/2026");
     await page.waitForFunction(() => !document.querySelector("#preview .flag"));
     saved = await downloadBytes(page);
@@ -141,6 +145,7 @@ test("file:// custom terms and closed-period downloads match Python", { timeout:
     assert.equal(await page.locator("#preview .flag").count(), 0);
 
     await page.setInputFiles("#file", sampleNet45);
+    await page.fill("#terms", "");
     await page.fill("#date", "11/01/2026");
     await page.fill("#termsDays", "30");
     await page.waitForSelector("#preview .flag");
@@ -148,7 +153,7 @@ test("file:// custom terms and closed-period downloads match Python", { timeout:
     saved = await downloadBytes(page);
     assertSameBytes(
       saved.bytes,
-      runCli(sampleNet45, ["--date", "11/01/2026", "--terms-days", "30", "--terms", "Net 30"]).bytes,
+      runCli(sampleNet45, ["--date", "11/01/2026", "--terms-days", "30"]).bytes,
       "browser flags only the earlier invoice and still rewrites every date",
     );
   } finally {

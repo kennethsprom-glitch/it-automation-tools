@@ -32,7 +32,7 @@ jobs:
 
       - name: Build the Windows app
         working-directory: quickbooks-iif-fixer
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Trinium-to-GSL-IIF-Fix fix_iif_gui.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Trinium-to-GSL-IIF-Fix --add-data "qb_lists.json;." fix_iif_gui.py
 
       - name: Confirm the exe exists
         shell: pwsh
@@ -59,7 +59,7 @@ jobs:
         shell: pwsh
         run: |
           $notes = @"
-          Version 1.1.0 sets every invoice's terms to Net 30 and recalculates the due date as the invoice date plus 30 days. This avoids QuickBooks error 11710 when an export uses Net 45. Item names, classes, and closed-period dates are cleaned up as before.
+          Version 1.2.0 keeps a name only when it is an active QuickBooks list entry. Hidden items such as Fuel Surcharge are written as the active code (FS). Net 30 is written as NET 30. Quoted charge codes are cleared, and a two-digit year is expanded.
 
           Download Trinium-to-GSL-IIF-Fix.exe and double-click it. Choose the Trinium .iif export, click Fix file, then import the saved file in QuickBooks Desktop under File > Utilities > Import > IIF Files. Try the import on a backup company file first.
           "@

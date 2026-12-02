@@ -16,14 +16,26 @@ def run(**kw):
     return fix_iif.fix_lines(SAMPLE.read_text().splitlines(), **kw)
 
 
-def test_default_item_map_is_the_gsl_codes():
-    assert fix_iif.DEFAULT_ITEM_MAP == {
-        "Drayage": "DR",
-        "Fuel Surcharge": "FS",
-        "PRE PULL": "PRE",
-        "PER DIEM": "PD",
-        "Chassis Rental": "CHR",
-    }
+def test_long_names_map_to_active_codes_and_active_codes_stay():
+    assert fix_iif.QB["active_classes"] == {"DR", "GSL", "OAKLAND"}
+    assert fix_iif.QB["hidden_classes"] == {"GSE", "f"}
+    lines = [
+        "!SPL\tINVITEM",
+        "SPL\tDrayage",
+        "SPL\tFuel Surcharge",
+        "SPL\tPRE PULL",
+        "SPL\tPER DIEM",
+        "SPL\tChassis Rental",
+        "SPL\tPer Diem Charges",
+        "SPL\tAccessorial Charges:Per Diem Charges",
+        "SPL\tDR",
+        "SPL\tFS",
+        "SPL\tNET45",
+    ]
+    out = fix_iif.fix_lines(lines)
+    assert [row[1] for row in rows(out, "SPL")] == [
+        "DR", "FS", "PRE", "PD", "CHR", "PD", "PD", "DR", "FS", "NET45",
+    ]
 
 
 def test_all_five_items_map_and_class_stays_blank():
@@ -57,7 +69,7 @@ def test_class_cleared_and_unquoted():
 def test_due_date_four_digit_year():
     row = rows(run(), "TRNS")[0]
     assert row[11] == "02/04/2026"
-    assert row[19] == "Net 30"
+    assert row[19] == "NET 30"
 
 
 def test_redate_and_terms():
@@ -97,13 +109,13 @@ def test_net45_terms_and_due_dates_and_crlf(tmp_path, capsys):
     assert data == EXPECTED_NET45.read_bytes()
     assert data.endswith(b"\r\n")
     assert b"\n" not in data.replace(b"\r\n", b"")
-    assert capsys.readouterr().err.count("warning:") == 0
+    assert "NET45" in capsys.readouterr().err
 
     original = _indexed(SAMPLE_NET45.read_text().splitlines(), "TRNS")
     fixed = _indexed(data.decode().splitlines(), "TRNS")
-    assert [row["TERMS"] for row in fixed] == ["Net 30", "Net 30"]
-    # 10/29/2026 + 30 days rolls into November; 12/15/2026 + 30 days rolls into the next year.
-    assert [row["DUEDATE"] for row in fixed] == ["11/28/2026", "01/14/2027"]
+    assert [row["TERMS"] for row in fixed] == ["NET45", "NET45"]
+    # Renaming Net 45 does not move a due date that is already four digits.
+    assert [row["DUEDATE"] for row in fixed] == ["12/13/2026", "01/29/2027"]
     assert [row["DATE"] for row in fixed] == ["10/29/2026", "12/15/2026"]
     for before, after in zip(original, fixed):
         for column, value in before.items():
@@ -127,7 +139,7 @@ def test_terms_columns_are_found_by_header_name():
     ]
     out = fix_iif.fix_lines(lines)
     assert out[0] == lines[0]
-    assert out[1].split("\t") == ["TRNS", "Net 30", "SAMPLE-NOTE", "11/28/2026", "", "10/29/2026"]
+    assert out[1].split("\t") == ["TRNS", "NET45", "SAMPLE-NOTE", "12/13/2026", "", "10/29/2026"]
 
 
 def test_due_date_year_rollover_uses_header_names():
@@ -136,7 +148,7 @@ def test_due_date_year_rollover_uses_header_names():
         "TRNS\tEXAMPLE FREIGHT CO\t12/15/2026\tNet 45\t01/29/2027",
     ]
     out = fix_iif.fix_lines(lines)
-    assert out[1].split("\t") == ["TRNS", "EXAMPLE FREIGHT CO", "12/15/2026", "Net 30", "01/14/2027"]
+    assert out[1].split("\t") == ["TRNS", "EXAMPLE FREIGHT CO", "12/15/2026", "NET45", "01/29/2027"]
 
 
 def test_terms_flag_uses_the_day_count_in_the_name(tmp_path):
@@ -186,14 +198,14 @@ def test_missing_date_or_duedate_skips_the_terms_fix(capsys):
     assert err.count("warning:") == 2
 
 
-def test_terms_without_a_day_count_does_not_move_the_due_date(capsys):
+def test_due_on_receipt_is_active_and_uses_zero_days(capsys):
     lines = [
         "!TRNS\tDATE\tDUEDATE\tTERMS",
         "TRNS\t10/29/2026\t12/13/2026\tNet 45",
     ]
     out = fix_iif.fix_lines(lines, terms="Due on receipt")
-    assert out[1].split("\t") == ["TRNS", "10/29/2026", "12/13/2026", "Due on receipt"]
-    assert "warning:" in capsys.readouterr().err
+    assert out[1].split("\t") == ["TRNS", "10/29/2026", "10/29/2026", "Due on receipt"]
+    assert "warning:" not in capsys.readouterr().err
 
 
 def test_trns_without_a_header_is_unchanged(capsys):
@@ -202,6 +214,133 @@ def test_trns_without_a_header_is_unchanged(capsys):
     assert "warning:" in capsys.readouterr().err
 
 
-def test_default_run_does_not_warn(capsys):
+def test_default_run_flags_the_net_30_choice(capsys):
     run()
+    err = capsys.readouterr().err
+    assert err.count("warning:") == 1
+    assert "using 'NET 30'" in err
+    assert "'NET 30  DAYS', 'NET 30 DAYS', 'NET30'" in err
+
+
+NET30_WARNING = (
+    "warning: TERMS 'Net 30' has more than one possible QuickBooks term; "
+    "using 'NET 30'. Also possible: 'NET 30  DAYS', 'NET 30 DAYS', 'NET30'"
+)
+
+
+def test_sample_ar_shape_keeps_class_dr_and_expands_only_the_year(tmp_path, capsys):
+    sample = HERE / "samples" / "sample_ar.iif"
+    expected = HERE / "samples" / "expected_output_ar.iif"
+    target = tmp_path / "fixed.iif"
+    fix_iif.main([str(sample), str(target)])
+    data = target.read_bytes()
+    assert data == expected.read_bytes()
+    assert capsys.readouterr().err.splitlines().count(NET30_WARNING) == 1
+    fixed = _indexed(data.decode().splitlines(), "TRNS")
+    spl = _indexed(data.decode().splitlines(), "SPL")
+    assert fixed[0]["TERMS"] == "NET 30"
+    assert fixed[0]["DUEDATE"] == "04/09/2026"
+    assert fixed[0]["DATE"] == "03/10/2026"
+    assert fixed[0]["CLASS"] == "DR"
+    assert [row["INVITEM"] for row in spl] == ["DR", "FS", "PRE", "PD", "CHR"]
+    assert [row["CLASS"] for row in spl] == ["DR", "", "", "", ""]
+    active_items = fix_iif.QB["active_item_names"]
+    active_terms = fix_iif.QB["active_term_names"]
+    active_classes = fix_iif.QB["active_classes"]
+    for row in spl:
+        assert row["INVITEM"] in active_items
+        assert row["CLASS"] == "" or row["CLASS"] in active_classes
+    assert fixed[0]["TERMS"] in active_terms
+    again = fix_iif.fix_lines(data.decode().splitlines(), warnings=[], changes=[])
+    assert again == data.decode().splitlines()
+
+
+def test_hidden_terms_and_unknown_items(capsys):
+    lines = [
+        "!TRNS\tDATE\tDUEDATE\tTERMS\tCLASS",
+        "TRNS\t10/29/2026\t11/28/2026\tNET21\tGSE",
+        "TRNS\t12/15/2026\t01/14/2027\t30\tf",
+        "!SPL\tINVITEM\tCLASS",
+        "SPL\tFSC\t\"FS\"",
+        "SPL\tStorage\tGSL",
+    ]
+    warnings = []
+    changes = []
+    out = fix_iif.fix_lines(lines, warnings=warnings, changes=changes)
+    assert out[1].split("\t") == ["TRNS", "10/29/2026", "11/28/2026", "Net 21", ""]
+    assert out[2].split("\t") == ["TRNS", "12/15/2026", "01/14/2027", "30", ""]
+    assert out[4].split("\t") == ["SPL", "FSC", ""]
+    assert out[5].split("\t") == ["SPL", "Storage", "GSL"]
+    text = "\n".join(warnings)
+    assert "hidden QuickBooks term" in text and "'30'" in text
+    assert "INVITEM 'FSC'" in text and "left unchanged" in text
+    assert "INVITEM 'Storage'" in text
+    assert "CLASS 'GSE'" in text and "CLASS 'f'" in text
+    assert "using 'Net 21'" in text
+    assert not any(line.startswith("INVITEM:") and "FSC" in line for line in changes)
+
+
+def test_terms_override_validates_and_uses_list_days(capsys):
+    lines = [
+        "!TRNS\tDATE\tDUEDATE\tTERMS",
+        "TRNS\t10/29/2026\t01/01/2026\tNet 45",
+    ]
+    consignment = fix_iif.fix_lines(lines, terms="Consignment")
+    assert consignment[1].split("\t")[2] == "01/27/2027"
+    discount = fix_iif.fix_lines(lines, terms="1% 10 Net 30")
+    assert discount[1].split("\t") == ["TRNS", "10/29/2026", "11/28/2026", "1% 10 Net 30"]
+    spaced = fix_iif.fix_lines(lines, terms="NET 30  DAYS")
+    assert spaced[1].split("\t")[3] == "NET 30  DAYS"
+    assert spaced[1].split("\t")[2] == "11/28/2026"
+    literal = fix_iif.fix_lines(lines, terms="Net 30")
+    assert literal[1].split("\t")[3] == "Net 30"
+    assert "not an active QuickBooks term" in capsys.readouterr().err
+    mystery = [
+        "!TRNS\tDATE\tDUEDATE\tTERMS",
+        "TRNS\t10/29/2026\t12/13/2026\tNet 45",
+    ]
+    left = fix_iif.fix_lines(mystery, terms="Prepaid")
+    assert left[1].split("\t") == ["TRNS", "10/29/2026", "12/13/2026", "Prepaid"]
+
+
+def test_exact_active_term_is_not_rewritten(capsys):
+    lines = [
+        "!TRNS\tDATE\tDUEDATE\tTERMS\tCLASS",
+        "TRNS\t03/10/2026\t04/09/2026\tNET 30\tDR",
+        "!SPL\tINVITEM\tCLASS",
+        "SPL\tFS\tOAKLAND",
+    ]
+    warnings = []
+    changes = []
+    out = fix_iif.fix_lines(lines, warnings=warnings, changes=changes)
+    assert out[1:] == lines[1:]
+    assert changes == ["none"]
+    assert warnings == []
     assert "warning:" not in capsys.readouterr().err
+
+
+def test_map_cannot_target_a_hidden_or_missing_item(capsys):
+    lines = ["!SPL\tINVITEM", "SPL\tDrayage", "SPL\tStorage", "SPL\tDR"]
+    out = fix_iif.fix_lines(lines, item_map={"Drayage": "FS", "Storage": "FSC", "DR": "CHR"})
+    assert [row[1] for row in rows(out, "SPL")] == ["FS", "Storage", "DR"]
+    err = capsys.readouterr().err
+    assert "FSC" in err and "not an active" in err
+    assert "already matches an active" in err
+
+
+def test_terms_override_uses_the_new_invoice_date():
+    out = run(date="03/02/2026", terms="Net 15")
+    row = rows(out, "TRNS")[0]
+    assert row[3] == "03/02/2026"
+    assert row[11] == "03/17/2026"
+    assert row[19] == "Net 15"
+    assert all(line.split("\t")[3] == "03/02/2026" for line in out if line.startswith("SPL\t"))
+
+
+def test_two_digit_invoice_date_is_expanded_without_moving_the_day():
+    lines = [
+        "!TRNS\tDATE\tDUEDATE\tTERMS",
+        "TRNS\t03/10/26\t04/09/26\tNet 30",
+    ]
+    out = fix_iif.fix_lines(lines)
+    assert out[1].split("\t") == ["TRNS", "03/10/2026", "04/09/2026", "NET 30"]

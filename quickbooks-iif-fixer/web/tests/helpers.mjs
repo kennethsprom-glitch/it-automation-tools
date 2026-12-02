@@ -41,9 +41,23 @@ export function runCli(inputPath, args = []) {
     throw error;
   }
   const bytes = fs.readFileSync(out);
-  const warnings = (res.stderr || "").split(/\r?\n/).filter((line) => line.startsWith("warning:"));
+  const warnings = [];
+  const changes = [];
+  let inChanges = false;
+  for (const line of (res.stderr || "").split(/\r?\n/)) {
+    if (line === "Changes made:") {
+      inChanges = true;
+      continue;
+    }
+    if (inChanges) {
+      if (!line || line.startsWith("Wrote ")) break;
+      changes.push(line);
+      continue;
+    }
+    if (line.startsWith("warning:")) warnings.push(line);
+  }
   fs.rmSync(dir, { recursive: true, force: true });
-  return { bytes, warnings };
+  return { bytes, warnings, changes };
 }
 
 export function runOracle(inputPath, options, encoding) {
@@ -58,9 +72,9 @@ export function runOracle(inputPath, options, encoding) {
     throw new Error(`oracle exited ${res.status}\n${res.stderr || ""}\n${res.stdout || ""}`);
   }
   const bytes = fs.readFileSync(out);
-  const warnings = JSON.parse(res.stdout || "[]");
+  const payload = JSON.parse(res.stdout || "{}");
   fs.rmSync(dir, { recursive: true, force: true });
-  return { bytes, warnings };
+  return { bytes, warnings: payload.warnings || [], changes: payload.changes || [] };
 }
 
 export function jsOptionsFromCli(args) {
@@ -107,6 +121,7 @@ export function assertMatchesCli(api, inputPath, args = []) {
   const label = `${path.basename(inputPath)} ${args.join(" ")}`.trim();
   assertSameBytes(js.bytes, cli.bytes, label);
   assert.deepEqual(js.warnings, cli.warnings);
+  assert.deepEqual(js.changes, cli.changes);
   assertCrlf(js.bytes);
   return js;
 }

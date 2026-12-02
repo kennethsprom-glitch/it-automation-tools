@@ -21,7 +21,8 @@ def main():
     with open(src, encoding=encoding, newline="") as handle:
         lines = handle.readlines()
     warnings = []
-    kwargs = {"warnings": warnings}
+    changes = []
+    kwargs = {"warnings": warnings, "changes": changes}
     if opts.get("terms") is not None:
         kwargs["terms"] = opts["terms"]
     if opts.get("date"):
@@ -35,7 +36,7 @@ def main():
     out = fix_iif.fix_lines(lines, **kwargs)
     with open(dest, "w", encoding=encoding, newline="") as handle:
         handle.write("\r\n".join(out) + "\r\n")
-    json.dump(warnings, sys.stdout)
+    json.dump({"warnings": warnings, "changes": changes}, sys.stdout)
 
 
 if __name__ == "__main__":

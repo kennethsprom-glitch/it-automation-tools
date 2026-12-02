@@ -1,0 +1,1647 @@
+{
+  "classes": [
+    {
+      "hidden": false,
+      "name": "DR"
+    },
+    {
+      "hidden": true,
+      "name": "GSE"
+    },
+    {
+      "hidden": false,
+      "name": "GSL"
+    },
+    {
+      "hidden": false,
+      "name": "OAKLAND"
+    },
+    {
+      "hidden": true,
+      "name": "f"
+    }
+  ],
+  "invitems": [
+    {
+      "description": "ADDITIONAL",
+      "hidden": false,
+      "name": "ADD"
+    },
+    {
+      "description": "ADMINISTRATION FEE",
+      "hidden": false,
+      "name": "ADMIN"
+    },
+    {
+      "description": "ADVANCE FEE",
+      "hidden": false,
+      "name": "ADV"
+    },
+    {
+      "description": "ACCESSORIAL FUEL SURCHARGE",
+      "hidden": false,
+      "name": "AFS"
+    },
+    {
+      "description": "A/R ADJUSTMENT",
+      "hidden": false,
+      "name": "AR ADJ"
+    },
+    {
+      "hidden": false,
+      "name": "AR RSV"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:CTF Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Credit Discount Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Detention Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Per Diem Charges"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:PierPASS Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Scale"
+    },
+    {
+      "hidden": true,
+      "name": "Accessorial Charges:Waiting Time"
+    },
+    {
+      "hidden": true,
+      "name": "Administrative Fee"
+    },
+    {
+      "description": "BLOCK AND BRACE",
+      "hidden": false,
+      "name": "BNB"
+    },
+    {
+      "description": "BOND",
+      "hidden": false,
+      "name": "BOND"
+    },
+    {
+      "description": "BOBTAIL",
+      "hidden": false,
+      "name": "BT"
+    },
+    {
+      "description": "OAKLAND FUEL BOUNTY",
+      "hidden": false,
+      "name": "BTY"
+    },
+    {
+      "hidden": false,
+      "name": "Bad Debt"
+    },
+    {
+      "hidden": true,
+      "name": "Bobtail"
+    },
+    {
+      "hidden": false,
+      "name": "CAN"
+    },
+    {
+      "description": "CHASSIS DIFFERENTIAL FEE",
+      "hidden": true,
+      "name": "CHD"
+    },
+    {
+      "description": "CHASSIS RENTAL",
+      "hidden": false,
+      "name": "CHR"
+    },
+    {
+      "description": "CHASSIS SPLIT",
+      "hidden": false,
+      "name": "CHS"
+    },
+    {
+      "description": "CLEANING FEE",
+      "hidden": false,
+      "name": "CLN"
+    },
+    {
+      "description": "CONGESTION SURCHARGE",
+      "hidden": false,
+      "name": "CON"
+    },
+    {
+      "description": "CONTAINER REPAIR",
+      "hidden": false,
+      "name": "COR"
+    },
+    {
+      "description": "CRANE",
+      "hidden": false,
+      "name": "CR"
+    },
+    {
+      "description": "CHASSIS REPAIR",
+      "hidden": false,
+      "name": "CRE"
+    },
+    {
+      "description": "CREDIT",
+      "hidden": false,
+      "name": "CREDIT"
+    },
+    {
+      "description": "CLEAN TRUCK FEE",
+      "hidden": false,
+      "name": "CTF"
+    },
+    {
+      "description": "CTF FEE",
+      "hidden": true,
+      "name": "CTF Fee"
+    },
+    {
+      "description": "CHASSIS YARD STOP",
+      "hidden": true,
+      "name": "CZY"
+    },
+    {
+      "hidden": true,
+      "name": "Chassis Rental"
+    },
+    {
+      "hidden": true,
+      "name": "Chassis Split"
+    },
+    {
+      "hidden": true,
+      "name": "Chassis only"
+    },
+    {
+      "hidden": true,
+      "name": "Company Properties"
+    },
+    {
+      "description": "CREDIT DISCOUNT FEE",
+      "hidden": true,
+      "name": "Credit Discount Fee"
+    },
+    {
+      "description": "DRIVER ASSIST CHARGE",
+      "hidden": false,
+      "name": "DAC"
+    },
+    {
+      "description": "DEMURRAGE ADMIN FEE",
+      "hidden": false,
+      "name": "DAD"
+    },
+    {
+      "description": "DRAYAGE DIFFERENTIAL",
+      "hidden": false,
+      "name": "DD"
+    },
+    {
+      "description": "DEMMURAGE",
+      "hidden": false,
+      "name": "DEM"
+    },
+    {
+      "hidden": true,
+      "name": "DOT Overweight Fine"
+    },
+    {
+      "description": "DRAYAGE",
+      "hidden": false,
+      "name": "DR"
+    },
+    {
+      "description": "DRAYAGE CREDIT",
+      "hidden": true,
+      "name": "DRC"
+    },
+    {
+      "description": "DRY RUN",
+      "hidden": false,
+      "name": "DRY"
+    },
+    {
+      "description": "DRY RUN WITH CHASSIS",
+      "hidden": false,
+      "name": "DRYC"
+    },
+    {
+      "description": "DRY RUN WITH STOP OFF",
+      "hidden": false,
+      "name": "DRYST"
+    },
+    {
+      "hidden": false,
+      "name": "DUE-W"
+    },
+    {
+      "description": "DWELL FEE",
+      "hidden": false,
+      "name": "DWE"
+    },
+    {
+      "hidden": false,
+      "name": "DWE2021"
+    },
+    {
+      "hidden": true,
+      "name": "Demmurage"
+    },
+    {
+      "hidden": true,
+      "name": "Drop"
+    },
+    {
+      "description": "ESCORT PILOT CAR",
+      "hidden": false,
+      "name": "ESC"
+    },
+    {
+      "hidden": true,
+      "name": "ETA Invoice"
+    },
+    {
+      "description": "EXAM FEE",
+      "hidden": false,
+      "name": "EXF"
+    },
+    {
+      "hidden": true,
+      "name": "Empty"
+    },
+    {
+      "description": "FLIP",
+      "hidden": false,
+      "name": "FLP"
+    },
+    {
+      "description": "FUEL SURCHARGE",
+      "hidden": false,
+      "name": "FS"
+    },
+    {
+      "hidden": true,
+      "name": "Forklift Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Fuel Surcharge"
+    },
+    {
+      "description": "IMPORT GATE FEE",
+      "hidden": false,
+      "name": "GF"
+    },
+    {
+      "hidden": true,
+      "name": "GO Charges"
+    },
+    {
+      "hidden": true,
+      "name": "GO Storage"
+    },
+    {
+      "description": "HAZMAT",
+      "hidden": false,
+      "name": "HAZ"
+    },
+    {
+      "hidden": true,
+      "name": "Hazardous"
+    },
+    {
+      "description": "INSPECTION",
+      "hidden": false,
+      "name": "INS"
+    },
+    {
+      "description": "LABELING",
+      "hidden": false,
+      "name": "LABEL"
+    },
+    {
+      "description": "LABEL REMOVAL",
+      "hidden": false,
+      "name": "LABR"
+    },
+    {
+      "description": "LAY OVER FEE",
+      "hidden": false,
+      "name": "LAY"
+    },
+    {
+      "description": "LUMPER SERVICE",
+      "hidden": false,
+      "name": "LUM"
+    },
+    {
+      "hidden": true,
+      "name": "Load Delivery"
+    },
+    {
+      "hidden": true,
+      "name": "Load Retrun"
+    },
+    {
+      "description": "MISC CHARGE",
+      "hidden": false,
+      "name": "MISC"
+    },
+    {
+      "description": "MISUSE",
+      "hidden": false,
+      "name": "MISU"
+    },
+    {
+      "description": "MISCELLANEOUS",
+      "hidden": true,
+      "name": "Miscellaneous"
+    },
+    {
+      "description": "NATIONAL FUEL SURCHARGE",
+      "hidden": false,
+      "name": "NFS"
+    },
+    {
+      "description": "NON SUFFICIENT FUND FEE",
+      "hidden": false,
+      "name": "NSF FEE"
+    },
+    {
+      "description": "OWN CHASSIS RENTAL",
+      "hidden": false,
+      "name": "OCHR"
+    },
+    {
+      "description": "OWN CHASSIS RENTAL LIGHT WEIGHT",
+      "hidden": false,
+      "name": "OCHRLW"
+    },
+    {
+      "description": "LIGHT WEIGHT CHZ RENTAL ADDITIONAL DAYS",
+      "hidden": false,
+      "name": "OCHRLWA"
+    },
+    {
+      "description": "OVERWEIGHT CITATION TICKET",
+      "hidden": false,
+      "name": "OCT"
+    },
+    {
+      "description": "OVERWEIGHT",
+      "hidden": false,
+      "name": "OW"
+    },
+    {
+      "hidden": true,
+      "name": "OffPeak Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Overweight Charge"
+    },
+    {
+      "description": "PALLETIZE",
+      "hidden": false,
+      "name": "PAL"
+    },
+    {
+      "description": "PER DIEM",
+      "hidden": false,
+      "name": "PD"
+    },
+    {
+      "description": "TRIP PERMIT",
+      "hidden": false,
+      "name": "PER"
+    },
+    {
+      "description": "PIERPASS",
+      "hidden": false,
+      "name": "PP"
+    },
+    {
+      "description": "PRE PULL",
+      "hidden": false,
+      "name": "PRE"
+    },
+    {
+      "hidden": true,
+      "name": "Per Diem Charges"
+    },
+    {
+      "hidden": true,
+      "name": "PierPASS Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Port Congestion Fee"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:FLATBED"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP204001"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP290723"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP290724"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP290725"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP290726"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400001L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400002L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400003L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400004L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400005L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400006L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400007L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400008L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400009L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400010L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400011L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400012L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400013L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400014L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400015L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400016L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400017L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400018L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400019L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400020L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400021L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400022L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400023L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400024L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400025L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400026L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400027L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400028L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400029L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400030L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400031L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400032L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400033L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400034L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400035L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400036L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400037L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400038L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400039L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400040L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400041L"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400101"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400102"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400103"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400104"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP400105"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404501"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404502"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404503"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404504"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404505"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404506"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404507"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404508"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404509"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404510"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404511"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404512"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404513"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404514"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404515"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404516"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404517"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404518"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404519"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404520"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404521"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404522"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404523"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404524"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404525"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404526"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404527"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404528"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404529"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404530"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404531"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404532"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404533"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404534"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404535"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404536"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404537"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404538"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404539"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404540"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404541"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404542"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404543"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404544"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404545"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404546"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404547"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404548"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404549"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404550"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404551"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404552"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404553"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404554"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404555"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404556"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404557"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404558"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404559"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404560"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404561"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404562"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404563"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404564"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404565"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404566"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404567"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404568"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404569"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404570"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404571"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404572"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404573"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404574"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404575"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404576"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404577"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404578"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404579"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404580"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404581"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404582"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404583"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404584"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404585"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404586"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404587"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404588"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404589"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404590"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404591"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404592"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404593"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404594"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404595"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404596"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404597"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404598"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404599"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404600"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404601"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404602"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404603"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404604"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404605"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404606"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404607"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404608"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404609"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404610"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404611"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404612"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404613"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404614"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404615"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404616"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404617"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:GSXP404618"
+    },
+    {
+      "hidden": false,
+      "name": "R&M EQP:STEPDECK"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:101"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:102"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:103"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:104"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:218"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:222"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:912"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV01"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV02"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV03"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV04"
+    },
+    {
+      "hidden": false,
+      "name": "R&M TRU:EV05"
+    },
+    {
+      "description": "RE DELIVERY FEE",
+      "hidden": false,
+      "name": "RED"
+    },
+    {
+      "description": "REEFER SURCHARGE",
+      "hidden": false,
+      "name": "REE"
+    },
+    {
+      "description": "RELOAD",
+      "hidden": false,
+      "name": "REL"
+    },
+    {
+      "description": "REMOVAL OF PLACARDS",
+      "hidden": false,
+      "name": "REM"
+    },
+    {
+      "description": "REWORK PALLETS",
+      "hidden": false,
+      "name": "REWORK"
+    },
+    {
+      "description": "RUSH FEE",
+      "hidden": false,
+      "name": "RUSH"
+    },
+    {
+      "description": "REWORK OVERWEIGHT",
+      "hidden": false,
+      "name": "RWO"
+    },
+    {
+      "hidden": true,
+      "name": "Reimb Subt"
+    },
+    {
+      "description": "SCALING",
+      "hidden": false,
+      "name": "SCALE"
+    },
+    {
+      "description": "SCALE FROM YARD",
+      "hidden": false,
+      "name": "SCALEY"
+    },
+    {
+      "description": "SCALE TICKET",
+      "hidden": false,
+      "name": "SCT"
+    },
+    {
+      "description": "SEAL",
+      "hidden": false,
+      "name": "SEAL"
+    },
+    {
+      "description": "SEGREGATION",
+      "hidden": false,
+      "name": "SEG"
+    },
+    {
+      "description": "SHUTTLE",
+      "hidden": false,
+      "name": "SHU"
+    },
+    {
+      "description": "SHUTTLE EMPTY",
+      "hidden": false,
+      "name": "SHUE"
+    },
+    {
+      "description": "SHRINK WRAP",
+      "hidden": false,
+      "name": "SHW"
+    },
+    {
+      "description": "SPECIAL REQUEST FEE",
+      "hidden": false,
+      "name": "SRF"
+    },
+    {
+      "description": "STREET TURN",
+      "hidden": false,
+      "name": "ST"
+    },
+    {
+      "description": "STEP DECK",
+      "hidden": false,
+      "name": "STDE"
+    },
+    {
+      "description": "STOP OFF",
+      "hidden": false,
+      "name": "STOP"
+    },
+    {
+      "description": "PEAK SURCHARGE",
+      "hidden": false,
+      "name": "SUR"
+    },
+    {
+      "description": "SURCHARGE",
+      "hidden": false,
+      "name": "SURO"
+    },
+    {
+      "description": "STAY WITH FEE",
+      "hidden": false,
+      "name": "SWF"
+    },
+    {
+      "description": "SECURITY",
+      "hidden": true,
+      "name": "Security"
+    },
+    {
+      "hidden": true,
+      "name": "Security Deposit"
+    },
+    {
+      "description": "TARPING",
+      "hidden": false,
+      "name": "TAR"
+    },
+    {
+      "description": "TOLL FEE",
+      "hidden": false,
+      "name": "TF"
+    },
+    {
+      "description": "TIE DOWN",
+      "hidden": false,
+      "name": "TIE"
+    },
+    {
+      "description": "TRANSLOAD",
+      "hidden": false,
+      "name": "TL"
+    },
+    {
+      "description": "TRANSLOAD CREDIT",
+      "hidden": false,
+      "name": "TLC"
+    },
+    {
+      "description": "PALLETIZED TRANSLOAD",
+      "hidden": false,
+      "name": "TLP"
+    },
+    {
+      "description": "TIRE REPAIR",
+      "hidden": false,
+      "name": "TR"
+    },
+    {
+      "description": "TRIAXLE ADDTL USAGE DAYS",
+      "hidden": false,
+      "name": "TRIA"
+    },
+    {
+      "description": "TRIAXLE FEE, LONG HAUL",
+      "hidden": false,
+      "name": "TRIL"
+    },
+    {
+      "description": "TRIAXLE USAGE",
+      "hidden": false,
+      "name": "TRIO"
+    },
+    {
+      "description": "TRIAXLE RENTAL",
+      "hidden": false,
+      "name": "TRIS"
+    },
+    {
+      "description": "TRUCK SALES",
+      "hidden": false,
+      "name": "TRU"
+    },
+    {
+      "description": "TRANSPORTATION",
+      "hidden": true,
+      "name": "Transportation"
+    },
+    {
+      "hidden": true,
+      "name": "Triaxle"
+    },
+    {
+      "description": "UNLOAD FREIGHT",
+      "hidden": false,
+      "name": "UNL"
+    },
+    {
+      "description": "UNTIE",
+      "hidden": false,
+      "name": "UNTIE"
+    },
+    {
+      "hidden": true,
+      "name": "Utilities"
+    },
+    {
+      "hidden": true,
+      "name": "Validation/Bonded"
+    },
+    {
+      "description": "WAREHOUSE HANDLING",
+      "hidden": false,
+      "name": "WH"
+    },
+    {
+      "description": "WAREHOUSE STORAGE",
+      "hidden": false,
+      "name": "WHS"
+    },
+    {
+      "description": "WAREHOUSE OVERTIME",
+      "hidden": false,
+      "name": "WOT"
+    },
+    {
+      "description": "WAIT TIME CONSIGNEE",
+      "hidden": false,
+      "name": "WTC"
+    },
+    {
+      "description": "WAIT TIME LONG HAUL",
+      "hidden": false,
+      "name": "WTL"
+    },
+    {
+      "description": "WAITING TIME PORT",
+      "hidden": false,
+      "name": "WTP"
+    },
+    {
+      "hidden": true,
+      "name": "Waiting Time"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling:Block & Brace/Rework"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling:Pallet Fee"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling:Reefer Plug In"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Handling:Transload"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse Rent"
+    },
+    {
+      "hidden": true,
+      "name": "Warehouse:Warehouse Storage"
+    },
+    {
+      "hidden": true,
+      "name": "Weekend Delivery"
+    },
+    {
+      "description": "YARD STOP FSC",
+      "hidden": false,
+      "name": "YFS"
+    },
+    {
+      "description": "YARD STORAGE",
+      "hidden": false,
+      "name": "YS"
+    },
+    {
+      "description": "YARD STORAGE CREDIT",
+      "hidden": false,
+      "name": "YSC"
+    },
+    {
+      "description": "YARD STOP EMPTY",
+      "hidden": false,
+      "name": "YSE"
+    },
+    {
+      "description": "YARD SHUTTLE",
+      "hidden": false,
+      "name": "YSH"
+    },
+    {
+      "description": "YARD STOP LOAD",
+      "hidden": false,
+      "name": "YSL"
+    }
+  ],
+  "terms": [
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "1% 10 Net 30"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "2% 10 Net 30"
+    },
+    {
+      "days": 30,
+      "hidden": true,
+      "name": "30"
+    },
+    {
+      "days": 30,
+      "hidden": true,
+      "name": "30 DAYS"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "CASH"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "COD"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "CREDIT CARD"
+    },
+    {
+      "days": 90,
+      "hidden": false,
+      "name": "Consignment"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "Due on receipt"
+    },
+    {
+      "days": 21,
+      "hidden": false,
+      "name": "NET 21  DAYS"
+    },
+    {
+      "days": 21,
+      "hidden": false,
+      "name": "NET 21 DAYS"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "NET 30"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "NET 30  DAYS"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "NET 30 DAYS"
+    },
+    {
+      "days": 45,
+      "hidden": false,
+      "name": "NET 45  DAYS"
+    },
+    {
+      "days": 15,
+      "hidden": false,
+      "name": "NET15"
+    },
+    {
+      "days": 21,
+      "hidden": true,
+      "name": "NET21"
+    },
+    {
+      "days": 30,
+      "hidden": false,
+      "name": "NET30"
+    },
+    {
+      "days": 45,
+      "hidden": false,
+      "name": "NET45"
+    },
+    {
+      "days": 10,
+      "hidden": false,
+      "name": "Net 10"
+    },
+    {
+      "days": 15,
+      "hidden": false,
+      "name": "Net 15"
+    },
+    {
+      "days": 21,
+      "hidden": false,
+      "name": "Net 21"
+    },
+    {
+      "days": 6,
+      "hidden": false,
+      "name": "Net 6"
+    },
+    {
+      "days": 60,
+      "hidden": false,
+      "name": "Net 60"
+    },
+    {
+      "days": 7,
+      "hidden": false,
+      "name": "Net 7"
+    },
+    {
+      "days": 0,
+      "hidden": false,
+      "name": "QUICK PAY"
+    },
+    {
+      "days": 1,
+      "hidden": false,
+      "name": "net-1"
+    }
+  ]
+}
