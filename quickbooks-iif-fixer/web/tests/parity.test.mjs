@@ -39,7 +39,7 @@ test("the page is one self-contained file", () => {
 test("built-in item map is the five codes, exact and case-sensitive", () => {
   assert.deepEqual(api.DEFAULT_ITEM_MAP, {
     Drayage: "DR",
-    "Fuel Surcharge": "FS",
+    "Fuel Surcharge": "FSC",
     "PRE PULL": "PRE",
     "PER DIEM": "PD",
     "Chassis Rental": "CHR",
@@ -78,7 +78,8 @@ test("Net 45 sample maps every item and rolls the month and the year", () => {
   const text = Buffer.from(js.bytes).toString("latin1");
   assert.match(text, /11\/28\/2026/);
   assert.match(text, /01\/14\/2027/);
-  for (const code of ["DR", "FS", "PRE", "PD", "CHR"]) assert.match(text, new RegExp(`\\t${code}\\t`));
+  for (const code of ["DR", "FSC", "PRE", "PD", "CHR"]) assert.match(text, new RegExp(`\\t${code}\\t`));
+  assert.doesNotMatch(text, /\tFS\t/);
   const spl = text.split("\r\n").filter((line) => line.startsWith("SPL\t"));
   assert.ok(spl.length >= 6);
   for (const line of spl) {
@@ -180,7 +181,8 @@ test("missing columns, a bad date, and an unknown item match the Python CLI", ()
     assert.match(text, /SPL\tDR\t\r\n/);
     assert.match(text, /SPL\tdrayage\t\r\n/);
     assert.match(text, /SPL\tStorage\t\r\n/);
-    assert.match(text, /SPL\tFS\t\r\n/);
+    assert.match(text, /SPL\tFSC\t\r\n/);
+    assert.doesNotMatch(text, /SPL\tFS\t/);
     assert.match(text, /SPL\tPRE\t\r\n/);
     assert.match(text, /SPL\tPD\t\r\n/);
     assert.match(text, /SPL\tCHR\t\r\n/);
