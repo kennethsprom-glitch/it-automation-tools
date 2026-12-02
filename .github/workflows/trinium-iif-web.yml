@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   parity:
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04. Playwright 1.56.1 cannot install Chromium dependencies there.
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
